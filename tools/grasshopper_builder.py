@@ -2382,9 +2382,13 @@ def _build_multi_border_field_group(doc, layout, selected_units, placed_borders)
 
 def _embedded_two_sided_source():
     project_dir = Path(__file__).resolve().parent
+    stroke_source = (project_dir / "stroke.py").read_text(encoding="utf-8")
     pure_source = (project_dir / "two_sided.py").read_text(encoding="utf-8")
     rhino_source = (project_dir / "rhino_two_sided.py").read_text(
         encoding="utf-8"
+    )
+    stroke_source = re.sub(
+        r"^from __future__ import .*$", "", stroke_source, flags=re.MULTILINE
     )
     pure_source = re.sub(
         r"^from __future__ import .*$", "", pure_source, flags=re.MULTILINE
@@ -2434,7 +2438,14 @@ labels = two_result["labels"]
 report = two_result["report"]
 error = two_result["error"]
 """
-    return pure_source + "\n\n" + rhino_source + driver
+    return (
+        stroke_source
+        + "\n\n"
+        + pure_source
+        + "\n\n"
+        + rhino_source
+        + driver
+    )
 
 
 def _build_two_sided_group(
