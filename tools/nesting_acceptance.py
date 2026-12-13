@@ -163,6 +163,19 @@ def run_nesting_acceptance(
                 "Polyline nesting lost exact vertices: " + repr(polygon)
             )
 
+        import Rhino
+
+        circle = Rhino.Geometry.Circle(
+            Rhino.Geometry.Point3d(0, 0, 0),
+            50 * model_units_per_mm,
+        ).ToNurbsCurve()
+        circle_polygon = _polygon(circle, 64, model_units_per_mm)
+        if len(circle_polygon) < 32:
+            raise AssertionError(
+                "Circle nesting polygon is too coarse: "
+                + str(len(circle_polygon))
+            )
+
         master_after = {
             "M": _measure(_find_by_nickname(doc, "MASTER M"), model_units_per_mm),
             "V": _measure(_find_by_nickname(doc, "MASTER V"), model_units_per_mm),
@@ -187,6 +200,7 @@ def run_nesting_acceptance(
             "materialCount": 1,
             "geometryUnchanged": True,
             "polylineVerticesExact": True,
+            "circleCurveSupported": True,
         },
         "verification": {
             "groups": report["groups"],

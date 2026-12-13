@@ -122,6 +122,15 @@ def run_preparation_acceptance(
                 "Two-sided processing lost exact polyline vertices"
             )
 
+        import Rhino
+
+        circle = Rhino.Geometry.Circle(
+            Rhino.Geometry.Point3d(0, 0, 0),
+            50 * model_units_per_mm,
+        ).ToNurbsCurve()
+        if len(two_sided_polygon(circle, 64, model_units_per_mm)) < 32:
+            raise AssertionError("Two-sided processing rejected a circle")
+
         defaults = {
             "Sheet Width mm": 600,
             "Sheet Height mm": 300,
@@ -263,6 +272,7 @@ def run_preparation_acceptance(
         },
         "twoSided": two_sided,
         "polylineVerticesExact": True,
+        "circleCurveSupported": True,
         "verification": {
             "groups": report["groups"],
             "solverErrors": report["solver_errors"],

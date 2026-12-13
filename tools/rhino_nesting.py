@@ -63,25 +63,42 @@ def _curves(value):
     return output
 
 
+def _polyline_point_list(value):
+    if value is None:
+        return None
+    if hasattr(value, "PointCount"):
+        points = [value.Point(index) for index in range(value.PointCount)]
+    elif hasattr(value, "Count"):
+        points = list(value)
+    else:
+        try:
+            points = list(value)
+        except Exception:
+            return None
+    if len(points) >= 3:
+        return points
+    return None
+
+
 def _polyline_points(curve):
     try:
         ok, polyline = curve.TryGetPolyline()
     except Exception:
         ok, polyline = False, None
-    if ok and polyline is not None and polyline.Count >= 3:
-        return list(polyline)
+    if ok:
+        points = _polyline_point_list(polyline)
+        if points is not None:
+            return points
     try:
         polyline = curve.ToPolyline(
             0.001,
-            math.radians(0.1),
+            math.radians(2.0),
             0.0,
             0.0,
         )
     except Exception:
         polyline = None
-    if polyline is not None and polyline.Count >= 3:
-        return list(polyline)
-    return None
+    return _polyline_point_list(polyline)
 
 
 def _polygon(curve, samples, units_per_mm):
