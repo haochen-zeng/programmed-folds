@@ -2,9 +2,9 @@
 
 Run from Rhino with:
 
-    _-RunPythonScript "C:\\Users\\haoch\\Downloads\\New Making\\tools\\rhino_ui.py"
+    _-RunPythonScript "<repo>\\tools\\rhino_ui.py"
 
-or use the installed PFUI command alias.
+or use the installed PFUI command alias and toolbar button.
 
 The dialog discovers the USER SETTINGS controls in the loaded
 Programmed Folds.gh definition, applies changes, solves the definition and

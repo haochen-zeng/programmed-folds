@@ -10,9 +10,23 @@ Programmed Folds is a Rhino 9 / Grasshopper 1 system for turning modular origami
 
 ## Quick start
 
-1. Open `definitions/Programmed Folds.gh` in Rhino 9 with Grasshopper 1.
-2. Use a **centimetre** Rhino document.
-3. Type **`PFUI`** in Rhino to open the settings and bake dialog.
+1. Close Rhino, then install the `PFUI` alias and **Programmed Folds** toolbar once:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts\install_rhino_ui.ps1
+   ```
+
+   Git Bash / `sh`:
+
+   ```sh
+   sh scripts/install_rhino_ui.sh
+   ```
+
+2. Open `definitions/Programmed Folds.gh` in Rhino 9 with Grasshopper 1.
+3. Use a **centimetre** Rhino document.
+4. Click the **PF** toolbar button, or type **`PFUI`**, to open the settings and bake dialog.
+
+The installer writes timestamped backups of Rhino's `default.rui` and settings XML. The toolbar uses `assets/branding/PF.svg` for dark mode and `assets/branding/PF-light.svg` for light mode.
 
 ## Requirements
 
@@ -26,7 +40,7 @@ Programmed Folds is a Rhino 9 / Grasshopper 1 system for turning modular origami
 definitions/    Canonical Programmed Folds.gh
 assets/         Branding and pattern SVGs
 tools/          Geometry, Rhino adapters, builder and UI
-scripts/        Build, verification and alias setup
+scripts/        Build, verification and Rhino UI installer
 tests/          Pure Python tests
 examples/       Example Rhino document
 ```
