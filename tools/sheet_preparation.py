@@ -313,39 +313,46 @@ def assign_fold_ids(
     return records
 
 
+def _sequence_anchor(record: FoldRecord) -> Point:
+    return (
+        record.start[0] + (record.end[0] - record.start[0]) * 0.25,
+        record.start[1] + (record.end[1] - record.start[1]) * 0.25,
+    )
+
+
 def _sequence_label_point(record: FoldRecord, offset: float) -> Point:
     dx = record.end[0] - record.start[0]
     dy = record.end[1] - record.start[1]
     length = math.hypot(dx, dy)
+    anchor = _sequence_anchor(record)
     if length <= _TOLERANCE:
-        return record.midpoint
+        return anchor
     nx, ny = -dy / length, dx / length
     return (
-        record.midpoint[0] + nx * offset,
-        record.midpoint[1] + ny * offset,
+        anchor[0] + nx * offset,
+        anchor[1] + ny * offset,
     )
 
 
 def _label_candidates(
     record: FoldRecord,
-    radii=(8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 32.0),
+    radii=(4.0, 6.0, 8.0, 10.0),
 ):
     dx = record.end[0] - record.start[0]
     dy = record.end[1] - record.start[1]
     length = math.hypot(dx, dy)
+    anchor = _sequence_anchor(record)
     if length <= _TOLERANCE:
-        return [record.midpoint]
+        return [anchor]
     normal_angle = math.atan2(dx, -dy)
     candidates = []
     for radius in radii:
-        for offset_index in (
-            0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8
-        ):
-            angle = normal_angle + offset_index * math.pi / 8.0
+        for offset_index in (0, 1, -1, 2, -2, 3, -3, 4):
+            angle = normal_angle + offset_index * math.pi / 4.0
             candidates.append(
                 (
-                    record.midpoint[0] + radius * math.cos(angle),
-                    record.midpoint[1] + radius * math.sin(angle),
+                    anchor[0] + radius * math.cos(angle),
+                    anchor[1] + radius * math.sin(angle),
                 )
             )
     return candidates
@@ -381,7 +388,7 @@ def sequence_labels(
     offset: float = 6.0,
     avoid_points: list[Point] | None = None,
     bounds: Rect | None = None,
-    clearance: float = 8.0,
+    clearance: float = 6.0,
 ) -> list[tuple[str, Point]]:
     if mode == "off":
         return []

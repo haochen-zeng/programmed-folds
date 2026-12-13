@@ -66,14 +66,42 @@ class FoldIdTests(unittest.TestCase):
         labels = sequence_labels(records, "fold", 1)
         self.assertEqual([text for text, _ in labels], ["1", "2"])
         self.assertNotEqual(labels[0][1], records[0].midpoint)
-        self.assertGreaterEqual(
-            abs(labels[0][1][1] - records[0].midpoint[1]), 8.0
+        self.assertLess(
+            math.hypot(
+                labels[0][1][0] - records[0].midpoint[0],
+                labels[0][1][1] - records[0].midpoint[1],
+            ),
+            12.0,
         )
 
     def test_unknown_sequence_mode_is_rejected(self):
         records = assign_fold_ids([((0, 0), (1, 0))], [], "F")
         with self.assertRaisesRegex(ValueError, "sequence mode"):
             sequence_labels(records, "section", 1)
+
+    def test_sequence_labels_stay_clear_of_fold_ids(self):
+        records = assign_fold_ids(
+            [((0, 0), (10, 0)), ((0, 1), (10, 1))],
+            [],
+            "F",
+        )
+        labels = sequence_labels(
+            records,
+            "fold",
+            1,
+            avoid_points=[record.midpoint for record in records],
+            bounds=(0, 0, 100, 100),
+            clearance=6.0,
+        )
+        for _, point in labels:
+            distances = [
+                math.hypot(
+                    point[0] - record.midpoint[0],
+                    point[1] - record.midpoint[1],
+                )
+                for record in records
+            ]
+            self.assertGreaterEqual(min(distances), 6.0 - 1e-9)
 
 
 class PreparationReportTests(unittest.TestCase):
