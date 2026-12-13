@@ -34,7 +34,8 @@ import Grasshopper
 import Rhino
 import System
 import System.Drawing as sd
-from Grasshopper.Kernel.Types import GH_Number, GH_String
+from Grasshopper.Kernel.Data import GH_Path
+from Grasshopper.Kernel.Types import GH_Curve, GH_Number, GH_String
 from System.Globalization import CultureInfo
 
 try:
@@ -207,6 +208,7 @@ REPORT_NAMES = [
 
 DEFAULT_WIDTH = 880
 COMPACT_HEIGHT = 680
+CURVE_MULTIPLE = {"NEST Borders"}
 
 _FORM = None
 
@@ -322,7 +324,47 @@ def _decimal_float(value):
             return 0.0
 
 
-def _apply(bindings, doc):
+def _curve_button_text(nickname, count, multiple):
+    noun = "curves" if multiple else "curve"
+    if count <= 0:
+        return "Select " + noun + "..."
+    return str(count) + " " + noun + " selected - click to change"
+
+
+def _pick_curves(nickname, multiple):
+    filter = Rhino.DocObjects.ObjectType.Curve
+    if multiple:
+        result, refs = Rhino.Input.RhinoGet.GetMultipleObjects(
+            "Select curves for " + nickname + " (Enter to finish)",
+            False,
+            filter,
+        )
+    else:
+        result, ref = Rhino.Input.RhinoGet.GetOneObject(
+            "Select curve for " + nickname,
+            False,
+            filter,
+        )
+        refs = [ref] if result == Rhino.Commands.Result.Success else []
+    if result != Rhino.Commands.Result.Success:
+        return None
+    curves = []
+    for ref in refs or []:
+        try:
+            curve = ref.Curve()
+        except Exception:
+            curve = None
+        if curve is None:
+            continue
+        try:
+            curves.append(curve.DuplicateCurve())
+        except Exception:
+            curves.append(curve)
+    return curves
+
+
+def _apply(bindings, doc, curve_selections=None):
+    curve_selections = curve_selections or {}
     for kind, editor, nickname in bindings:
         control = _find_param(doc, nickname)
         if control is None:
@@ -345,6 +387,14 @@ def _apply(bindings, doc):
         elif kind == "number":
             control.PersistentData.Clear()
             control.PersistentData.Append(GH_Number(float(editor.Value)))
+        elif kind == "curve":
+            selected = curve_selections.get(nickname)
+            if selected is not None:
+                control.PersistentData.Clear()
+                for curve in selected:
+                    control.PersistentData.Append(
+                        GH_Curve(curve), GH_Path(0)
+                    )
     doc.NewSolution(True)
 
 
@@ -451,6 +501,7 @@ def build_form():
     tabs = forms.TabControl()
     tabs.Height = 200
     bindings = []
+    curve_selections = {}
 
     by_category = {}
     for category in CATEGORY_ORDER:
@@ -530,10 +581,41 @@ def build_form():
                 editor.Value = _decimal_float(values[0]) if values else 0.0
                 bindings.append(("number", editor, nickname))
             elif kind_name == "Param_Curve":
-                editor = forms.Label()
-                editor.Text = "Curve input - edit in Grasshopper"
-                editor.TextColor = drawing.Colors.Gray
-                bindings.append(("readonly", editor, nickname))
+                multiple = nickname in CURVE_MULTIPLE
+                editor = forms.Button()
+                editor.Text = _curve_button_text(
+                    nickname, len(_values(obj)), multiple
+                )
+                editor.ToolTip = (
+                    "Select one or more curves from the Rhino document."
+                )
+
+                def make_curve_handler(
+                    name, is_multiple, button
+                ):
+                    def handler(sender, event):
+                        try:
+                            selected = _pick_curves(
+                                name, is_multiple
+                            )
+                            if selected is None:
+                                return
+                            curve_selections[name] = selected
+                            button.Text = _curve_button_text(
+                                name, len(selected), is_multiple
+                            )
+                        except Exception:
+                            forms.MessageBox.Show(
+                                "Curve selection failed:\n"
+                                + traceback.format_exc()
+                            )
+
+                    return handler
+
+                editor.Click += make_curve_handler(
+                    nickname, multiple, editor
+                )
+                bindings.append(("curve", editor, nickname))
             else:
                 editor = forms.Label()
                 editor.Text = kind_name
@@ -588,7 +670,7 @@ def build_form():
 
     def apply_clicked(sender, event):
         try:
-            _apply(bindings, _ensure_doc())
+            _apply(bindings, _ensure_doc(), curve_selections)
             refresh_reports()
             status.Text = (
                 "Applied settings and solved the Grasshopper document."
