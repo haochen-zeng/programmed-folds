@@ -32,6 +32,44 @@ class TwoSidedTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "waste room"):
             place_registration(material, [border], 3.0, 5.0)
 
+    def test_registration_styles_change_mark_shape(self):
+        material = rect(0, 0, 300, 300)
+        border = rect(0, 0, 120, 80)
+        circle = place_registration(
+            material, [border], 3.0, 5.0, style="circle"
+        )
+        cross = place_registration(
+            material, [border], 3.0, 5.0, style="cross"
+        )
+        corner = place_registration(
+            material, [border], 3.0, 5.0, style="corner-l"
+        )
+        self.assertEqual(len(circle[0].shape), 24)
+        self.assertEqual(len(cross[0].shape), 12)
+        self.assertEqual(len(corner[0].shape), 6)
+
+    def test_registration_sets_change_mark_count(self):
+        material = rect(0, 0, 300, 300)
+        border = rect(0, 0, 120, 80)
+        four = place_registration(
+            material,
+            [border],
+            3.0,
+            5.0,
+            style="cross",
+            mark_set="four-corner",
+        )
+        edges = place_registration(
+            material,
+            [border],
+            3.0,
+            5.0,
+            style="circle",
+            mark_set="edge-midpoints",
+        )
+        self.assertEqual(len(four), 4)
+        self.assertEqual(len(edges), 4)
+
     def test_mirror_about_vertical_centre(self):
         self.assertEqual(mirror_point((10, 20), 150), (290, 20))
         self.assertEqual(mirror_point((10, 20), 150, 50), (340, 20))
@@ -59,6 +97,22 @@ class TwoSidedTests(unittest.TestCase):
         self.assertEqual(len(result.front_valley), 1)
         self.assertEqual(len(result.back_mountain), 1)
         self.assertIn("Cut layer", result.report)
+
+    def test_two_sided_uses_registration_style_and_set(self):
+        material = rect(0, 0, 300, 300)
+        border = rect(20, 20, 140, 100)
+        result = build_two_sided(
+            material,
+            [border],
+            [((30, 30), (100, 30))],
+            [((30, 50), (100, 50))],
+            registration_style="cross",
+            registration_set="four-corner",
+        )
+        self.assertEqual(len(result.registration), 4)
+        self.assertIn(
+            "Registration style: cross / four-corner", result.report
+        )
 
 
 if __name__ == "__main__":

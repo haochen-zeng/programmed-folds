@@ -88,11 +88,112 @@ def _circle(center: Point, radius: float, segments: int = 24) -> Polygon:
     return tuple(points)
 
 
+def _cross(center: Point, size: float) -> Polygon:
+    half = size * 0.5
+    bar = size * 0.18
+    local = [
+        (-half, -bar),
+        (-bar, -bar),
+        (-bar, -half),
+        (bar, -half),
+        (bar, -bar),
+        (half, -bar),
+        (half, bar),
+        (bar, bar),
+        (bar, half),
+        (-bar, half),
+        (-bar, bar),
+        (-half, bar),
+    ]
+    return tuple(
+        (center[0] + x, center[1] + y) for x, y in local
+    )
+
+
+def _corner_l(center: Point, size: float) -> Polygon:
+    bar = size * 0.2
+    local = [
+        (0.0, 0.0),
+        (size, 0.0),
+        (size, bar),
+        (bar, bar),
+        (bar, size),
+        (0.0, size),
+    ]
+    return tuple(
+        (center[0] + x, center[1] + y) for x, y in local
+    )
+
+
+def _mark_shape(
+    style: str,
+    center: Point,
+    size: float,
+    radius: float,
+) -> Polygon:
+    if style == "circle":
+        return _circle(center, radius)
+    if style == "cross":
+        return _cross(center, size)
+    if style == "corner-l":
+        return _corner_l(center, size)
+    raise ValueError(f"Unknown registration style: {style}")
+
+
+def _select_four_corner(candidates: list[Point]) -> list[Point]:
+    chosen: list[Point] = []
+    directions = (
+        lambda point: (point[0], point[1]),
+        lambda point: (-point[0], point[1]),
+        lambda point: (point[0], -point[1]),
+        lambda point: (-point[0], -point[1]),
+    )
+    for key in directions:
+        point = min(candidates, key=key)
+        if point not in chosen:
+            chosen.append(point)
+    return chosen
+
+
+def _select_edge_midpoints(
+    candidates: list[Point],
+    material: Polygon,
+    margin: float,
+) -> list[Point]:
+    min_x = min(point[0] for point in material)
+    min_y = min(point[1] for point in material)
+    max_x = max(point[0] for point in material)
+    max_y = max(point[1] for point in material)
+    mid_x = (min_x + max_x) * 0.5
+    mid_y = (min_y + max_y) * 0.5
+    targets = [
+        (mid_x, min_y + margin),
+        (mid_x, max_y - margin),
+        (min_x + margin, mid_y),
+        (max_x - margin, mid_y),
+    ]
+    chosen: list[Point] = []
+    for target in targets:
+        available = [point for point in candidates if point not in chosen]
+        if not available:
+            break
+        point = min(
+            available,
+            key=lambda candidate: math.hypot(
+                candidate[0] - target[0], candidate[1] - target[1]
+            ),
+        )
+        chosen.append(point)
+    return chosen
+
+
 def place_registration(
     material: Polygon,
     borders: list[Polygon],
     size: float,
     margin: float,
+    style: str = "circle",
+    mark_set: str = "three-point",
 ) -> list[RegistrationMark]:
     if size <= 0:
         raise ValueError("Registration size must be positive")
@@ -115,24 +216,53 @@ def place_registration(
                 candidates.append(point)
             y += step
         x += step
-    if len(candidates) < 3:
-        raise ValueError(
-            "No material waste room for three registration marks outside the border"
+    if style not in {"circle", "cross", "corner-l"}:
+        raise ValueError(f"Unknown registration style: {style}")
+    if mark_set not in {"three-point", "four-corner", "edge-midpoints"}:
+        raise ValueError(f"Unknown registration set: {mark_set}")
+
+    if mark_set == "three-point":
+        if len(candidates) < 3:
+            raise ValueError(
+                "No material waste room for three registration marks outside the border"
+            )
+        first = min(candidates, key=lambda point: (point[1], point[0]))
+        second = max(
+            candidates,
+            key=lambda point: math.hypot(
+                point[0] - first[0], point[1] - first[1]
+            ),
         )
-    first = min(candidates, key=lambda point: (point[1], point[0]))
-    second = max(
-        candidates, key=lambda point: math.hypot(point[0] - first[0], point[1] - first[1])
-    )
-    third = max(
-        candidates,
-        key=lambda point: _triangle_area(first, second, point),
-    )
-    if _triangle_area(first, second, third) <= _EPSILON:
-        raise ValueError("Registration points are collinear")
-    radii = (size * 0.5, size * 0.65, size * 0.8)
+        third = max(
+            candidates,
+            key=lambda point: _triangle_area(first, second, point),
+        )
+        if _triangle_area(first, second, third) <= _EPSILON:
+            raise ValueError("Registration points are collinear")
+        points = [first, second, third]
+        radii = (size * 0.5, size * 0.65, size * 0.8)
+    elif mark_set == "four-corner":
+        points = _select_four_corner(candidates)
+        if len(points) < 4:
+            raise ValueError(
+                "No material waste room for four registration marks outside the border"
+            )
+        radii = (size * 0.5, size * 0.6, size * 0.7, size * 0.8)
+    else:
+        points = _select_edge_midpoints(candidates, material, margin)
+        if len(points) < 4:
+            raise ValueError(
+                "No material waste room for four registration marks outside the border"
+            )
+        radii = (size * 0.5, size * 0.6, size * 0.7, size * 0.8)
+
     return [
-        RegistrationMark(point, radius, _circle(point, radius))
-        for point, radius in zip((first, second, third), radii)
+        RegistrationMark(
+            point,
+            radius,
+            _mark_shape(style, point, size, radius),
+        )
+        for point, radius in zip(points, radii)
     ]
 
 
@@ -165,12 +295,19 @@ def build_two_sided(
     fabrication_v: list[Segment],
     registration_size: float = 3.0,
     registration_margin: float = 5.0,
+    registration_style: str = "circle",
+    registration_set: str = "three-point",
     view_gap: float = 50.0,
 ) -> TwoSidedResult:
     if not borders:
         raise ValueError("No placed borders")
     marks = place_registration(
-        material, borders, registration_size, registration_margin
+        material,
+        borders,
+        registration_size,
+        registration_margin,
+        style=registration_style,
+        mark_set=registration_set,
     )
     registration_shapes = [mark.shape for mark in marks]
     front_cut = list(borders) + registration_shapes
@@ -194,7 +331,10 @@ def build_two_sided(
     report_lines = [
         "TWO-SIDED FABRICATION",
         f"Registration marks: {len(marks)} cut-through marks in waste",
-        f"Registration diameters: {', '.join(f'{mark.radius * 2:.1f}' for mark in marks)} mm",
+        (
+            f"Registration style: {registration_style} / {registration_set}; "
+            f"size {registration_size:.1f} mm"
+        ),
         f"Flip axis: vertical centreline at X={axis_x:.1f} mm",
         f"Front cut polygons: {len(front_cut)}",
         f"Back cut polygons: {len(back_cut)}",

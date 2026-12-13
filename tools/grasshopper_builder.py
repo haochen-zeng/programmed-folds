@@ -1013,7 +1013,7 @@ def _build_unit_field_layout(
         120,
         "Score stroke end",
         "Score Stroke End",
-        [("Square", "0"), ("Round", "1")],
+        [("None", "0"), ("Square", "1"), ("Round", "2")],
     )
     intersection_objects.extend(
         [hole_diameter, boundary_inset, tolerance, units]
@@ -1937,6 +1937,8 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
         "previews": [p for p in previews if not getattr(p, "Hidden", False)],
         "report": output_params["report"],
         "error": output_params["error"],
+        "registrationStyle": registration_style,
+        "registrationSet": registration_set,
     }
 
 
@@ -2411,6 +2413,8 @@ two_result = process_two_sided(
     bed_width_mm,
     bed_height_mm,
     units_per_mm,
+    registration_style,
+    registration_set,
     stroke_width_mm,
     stroke_end,
 )
@@ -2455,6 +2459,8 @@ def _build_two_sided_group(
     master_v,
     fabrication_m,
     fabrication_v,
+    registration_style,
+    registration_set,
     stroke_width,
     stroke_end,
     model_units_per_mm,
@@ -2526,6 +2532,8 @@ def _build_two_sided_group(
             ("bed_width_mm", GH_ParamAccess.item, "double"),
             ("bed_height_mm", GH_ParamAccess.item, "double"),
             ("units_per_mm", GH_ParamAccess.item, "double"),
+            ("registration_style", GH_ParamAccess.item, "double"),
+            ("registration_set", GH_ParamAccess.item, "double"),
             ("stroke_width_mm", GH_ParamAccess.item, "double"),
             ("stroke_end", GH_ParamAccess.item, "double"),
         ],
@@ -2569,6 +2577,8 @@ def _build_two_sided_group(
             bed_width,
             bed_height,
             units,
+            registration_style,
+            registration_set,
             stroke_width,
             stroke_end,
         ]
@@ -2735,6 +2745,11 @@ def _build_definition_impl(
     ):
         _rewire_param(parameter, multi["lookup"][key])
 
+    preparation = _build_sheet_preparation_group(
+        doc, layout, model_units_per_mm
+    )
+    all_objects.extend(preparation["objects"])
+
     two_sided = _build_two_sided_group(
         doc,
         nesting,
@@ -2742,6 +2757,8 @@ def _build_definition_impl(
         layout["master"][1],
         layout["fabrication"][0],
         layout["fabrication"][1],
+        preparation["registrationStyle"],
+        preparation["registrationSet"],
         layout["strokeWidth"],
         layout["strokeEnd"],
         model_units_per_mm,
@@ -2750,11 +2767,6 @@ def _build_definition_impl(
 
     validation = _build_validation_group(doc, layout, model_units_per_mm)
     all_objects.extend(validation["objects"])
-
-    preparation = _build_sheet_preparation_group(
-        doc, layout, model_units_per_mm
-    )
-    all_objects.extend(preparation["objects"])
 
     material = _build_material_profiles_group(doc, model_units_per_mm)
     all_objects.extend(material["objects"])

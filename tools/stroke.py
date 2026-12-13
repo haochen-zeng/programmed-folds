@@ -12,7 +12,7 @@ Point = tuple[float, float]
 Segment = tuple[Point, Point]
 Polygon = list[Point]
 
-END_STYLES = {"square", "round"}
+END_STYLES = {"none", "square", "round"}
 
 
 def _unit(segment: Segment) -> tuple[float, float, float]:
@@ -74,25 +74,26 @@ def stroke_polygon(
     nx, ny = -uy, ux
     half = width * 0.5
 
-    if end_style == "square":
+    if end_style in {"none", "square"}:
         start = segment[0]
         end = segment[1]
+        extension = half if end_style == "square" else 0.0
         return [
             (
-                start[0] - ux * half - nx * half,
-                start[1] - uy * half - ny * half,
+                start[0] - ux * extension - nx * half,
+                start[1] - uy * extension - ny * half,
             ),
             (
-                end[0] + ux * half - nx * half,
-                end[1] + uy * half - ny * half,
+                end[0] + ux * extension - nx * half,
+                end[1] + uy * extension - ny * half,
             ),
             (
-                end[0] + ux * half + nx * half,
-                end[1] + uy * half + ny * half,
+                end[0] + ux * extension + nx * half,
+                end[1] + uy * extension + ny * half,
             ),
             (
-                start[0] - ux * half + nx * half,
-                start[1] - uy * half + ny * half,
+                start[0] - ux * extension + nx * half,
+                start[1] - uy * extension + ny * half,
             ),
         ]
 

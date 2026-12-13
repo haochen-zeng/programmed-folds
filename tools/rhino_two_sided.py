@@ -155,6 +155,8 @@ def process_two_sided(
     bed_width_mm,
     bed_height_mm,
     units_per_mm,
+    registration_style=0,
+    registration_set=0,
     stroke_width_mm=0.2,
     stroke_end=0,
 ):
@@ -187,13 +189,33 @@ def process_two_sided(
         units = _scalar(units_per_mm)
         if units <= 0:
             raise ValueError("Model units per mm must be positive")
+        style_index = int(round(_scalar(registration_style)))
+        set_index = int(round(_scalar(registration_set)))
+        registration_styles = {
+            0: "corner-l",
+            1: "cross",
+            2: "circle",
+        }
+        registration_sets = {
+            0: "three-point",
+            1: "four-corner",
+            2: "edge-midpoints",
+        }
+        if style_index not in registration_styles:
+            raise ValueError("Unknown registration style")
+        if set_index not in registration_sets:
+            raise ValueError("Unknown registration set")
+        registration_style_name = registration_styles[style_index]
+        registration_set_name = registration_sets[set_index]
         stroke_width = _scalar(stroke_width_mm)
         if stroke_width < 0:
             raise ValueError("Score stroke width must not be negative")
         stroke_index = int(round(_scalar(stroke_end)))
-        stroke_styles = {0: "square", 1: "round"}
+        stroke_styles = {0: "none", 1: "square", 2: "round"}
         if stroke_index not in stroke_styles:
-            raise ValueError("Score stroke end must be 0 (square) or 1 (round)")
+            raise ValueError(
+                "Score stroke end must be 0 (none), 1 (square) or 2 (round)"
+            )
         stroke_style = stroke_styles[stroke_index]
         bed_width = _scalar(bed_width_mm)
         bed_height = _scalar(bed_height_mm)
@@ -227,6 +249,8 @@ def process_two_sided(
             fabrication_v_segments,
             registration_size=_scalar(registration_size),
             registration_margin=_scalar(registration_margin),
+            registration_style=registration_style_name,
+            registration_set=registration_set_name,
             view_gap=0.0,
         )
         front_cut = [

@@ -113,13 +113,13 @@ def run_preparation_acceptance(
                 doc, "Score Stroke End"
             ).FirstSelectedItem.Name
         )
-        if stroke_end != "Square":
+        if stroke_end != "None":
             raise AssertionError(
                 f"Default score stroke end is {stroke_end}"
             )
         report_text = _string_value(doc, "PREP Report")
         two_sided_text = _string_value(doc, "TWO-SIDED Report")
-        if "Score stroke: 0.20 mm / square" not in two_sided_text:
+        if "Score stroke: 0.20 mm / none" not in two_sided_text:
             raise AssertionError(
                 "Two-sided report missing score stroke defaults\n"
                 + two_sided_text

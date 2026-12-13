@@ -18,6 +18,15 @@ class StrokeTests(unittest.TestCase):
         self.assertAlmostEqual(min(ys), -1)
         self.assertAlmostEqual(max(ys), 1)
 
+    def test_none_stroke_keeps_original_length(self):
+        polygon = stroke_polygon(((0, 0), (10, 0)), 2, "none")
+        xs = [point[0] for point in polygon]
+        ys = [point[1] for point in polygon]
+        self.assertAlmostEqual(min(xs), 0)
+        self.assertAlmostEqual(max(xs), 10)
+        self.assertAlmostEqual(min(ys), -1)
+        self.assertAlmostEqual(max(ys), 1)
+
     def test_round_stroke_has_caps(self):
         polygon = stroke_polygon(
             ((0, 0), (10, 0)), 2, "round", arc_segments=8

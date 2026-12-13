@@ -12,7 +12,7 @@ except ImportError:
     pass
 
 
-END_STYLES = {0: "square", 1: "round"}
+END_STYLES = {0: "none", 1: "square", 2: "round"}
 
 
 def _flatten(value):
@@ -139,7 +139,9 @@ def process_score_strokes(
             raise ValueError("Score stroke width must not be negative")
         end_index = int(round(_scalar(stroke_end)))
         if end_index not in END_STYLES:
-            raise ValueError("Score stroke end must be 0 (square) or 1 (round)")
+            raise ValueError(
+                "Score stroke end must be 0 (none), 1 (square) or 2 (round)"
+            )
         end_style = END_STYLES[end_index]
         if width <= 0:
             result["report"] = "Score stroke: off"
