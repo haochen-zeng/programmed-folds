@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "programmed-folds"
+version = "0.1.0"
+description = "Programmed Folds: Grasshopper folding-pattern and fabrication system"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Haochen Zeng" }]
+dependencies = []
+
+[tool.setuptools]
+packages = ["tools"]
+
+[tool.unittest]
+start-directory = "tests"

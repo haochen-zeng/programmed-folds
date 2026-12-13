@@ -1,0 +1,20 @@
+<svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_452_213)">
+<path d="M0 10H80" stroke-linecap="square" stroke="black"/>
+<path d="M0 20H80" stroke-linecap="square" stroke="black"/>
+<path d="M0 30H80" stroke-linecap="square" stroke="black"/>
+<path d="M0 40H80" stroke-linecap="square" stroke="black"/>
+<path d="M0 50H80" stroke-linecap="square" stroke="black"/>
+<path d="M0 60H80" stroke-linecap="square" stroke="black"/>
+<path d="M0 70H80" stroke-linecap="square" stroke="black"/>
+<path d="M20 0V80" stroke-linecap="square" stroke="black"/>
+<path d="M40 0V80" stroke-linecap="square" stroke="black"/>
+<path d="M60 0V80" stroke-linecap="square" stroke="black"/>
+<path d="M20 0V10H0" stroke="#FF0000"/>
+</g>
+<defs>
+<clipPath id="clip0_452_213">
+<rect width="80" height="80" fill="white"/>
+</clipPath>
+</defs>
+</svg>

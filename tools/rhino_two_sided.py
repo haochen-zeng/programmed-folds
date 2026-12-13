@@ -1,0 +1,366 @@
+from __future__ import annotations
+
+import Rhino
+from Rhino.Geometry import Point3d, PolylineCurve, TextDot
+
+try:
+    from tools.two_sided import build_two_sided, mirror_polygon
+except ImportError:
+    pass
+
+
+def _flatten(value):
+    if value is None:
+        return []
+    if hasattr(value, "AllData"):
+        return list(value.AllData(True))
+    if not isinstance(value, (str, bytes, Rhino.Geometry.GeometryBase)):
+        try:
+            output = []
+            for item in value:
+                output.extend(_flatten(item))
+            return output
+        except TypeError:
+            pass
+    return [value]
+
+
+def _unwrap(value):
+    if hasattr(value, "Value"):
+        candidate = value.Value
+        if candidate is not None:
+            return candidate
+    return value
+
+
+def _scalar(value, default=None):
+    values = _flatten(value)
+    if not values:
+        if default is not None:
+            return default
+        raise ValueError("Missing numeric input")
+    return float(_unwrap(values[0]))
+
+
+def _curves(value):
+    output = []
+    for item in _flatten(value):
+        item = _unwrap(item)
+        if isinstance(item, Rhino.Geometry.Curve):
+            output.append(item)
+    return output
+
+
+def _polygon(curve, samples, units_per_mm):
+    if not curve.IsClosed:
+        raise ValueError("Material and border curves must be closed")
+    parameters = curve.DivideByCount(samples, True)
+    if parameters is None or len(parameters) < 3:
+        raise ValueError("Could not sample a closed curve")
+    points = []
+    for parameter in parameters:
+        point = curve.PointAt(parameter)
+        if abs(point.Z) > 1e-6:
+            raise ValueError("Material and border curves must lie on world XY")
+        points.append(
+            (point.X / units_per_mm, point.Y / units_per_mm)
+        )
+    return tuple(points)
+
+
+def _segments(curves, units_per_mm):
+    output = []
+    for curve in curves:
+        ok, polyline = curve.TryGetPolyline()
+        if ok:
+            points = [
+                (point.X / units_per_mm, point.Y / units_per_mm)
+                for point in polyline
+            ]
+        elif isinstance(curve, Rhino.Geometry.LineCurve):
+            points = [
+                (
+                    curve.PointAtStart.X / units_per_mm,
+                    curve.PointAtStart.Y / units_per_mm,
+                ),
+                (
+                    curve.PointAtEnd.X / units_per_mm,
+                    curve.PointAtEnd.Y / units_per_mm,
+                ),
+            ]
+        else:
+            continue
+        for start, end in zip(points, points[1:]):
+            if (
+                abs(end[0] - start[0]) > 1e-9
+                or abs(end[1] - start[1]) > 1e-9
+            ):
+                output.append((start, end))
+    return output
+
+
+def _polygons_to_curves(polygons, units_per_mm):
+    output = []
+    for polygon in polygons:
+        points = [
+            Point3d(point[0] * units_per_mm, point[1] * units_per_mm, 0.0)
+            for point in polygon
+        ]
+        points.append(points[0])
+        output.append(PolylineCurve(Rhino.Geometry.Polyline(points)))
+    return output
+
+
+def _segments_to_curves(segments, units_per_mm):
+    output = []
+    for start, end in segments:
+        output.append(
+            Rhino.Geometry.LineCurve(
+                Point3d(
+                    start[0] * units_per_mm, start[1] * units_per_mm, 0.0
+                ),
+                Point3d(
+                    end[0] * units_per_mm, end[1] * units_per_mm, 0.0
+                ),
+            )
+        )
+    return output
+
+
+def _translate_polygon(polygon, offset_x):
+    return tuple((point[0] + offset_x, point[1]) for point in polygon)
+
+
+def _translate_segments(segments, offset_x):
+    return [
+        (
+            (segment[0][0] + offset_x, segment[0][1]),
+            (segment[1][0] + offset_x, segment[1][1]),
+        )
+        for segment in segments
+    ]
+
+
+def process_two_sided(
+    material,
+    borders,
+    master_m,
+    master_v,
+    fabrication_m,
+    fabrication_v,
+    registration_size,
+    registration_margin,
+    view_gap,
+    bed_width_mm,
+    bed_height_mm,
+    units_per_mm,
+):
+    result = {
+        "master_bed": [],
+        "master_material": [],
+        "master_cut": [],
+        "master_m": [],
+        "master_v": [],
+        "master_border": [],
+        "front_border": [],
+        "back_border": [],
+        "front_cut": [],
+        "back_cut": [],
+        "front_mountain": [],
+        "back_valley": [],
+        "front_valley": [],
+        "back_mountain": [],
+        "front_registration": [],
+        "back_registration": [],
+        "front_bed": [],
+        "back_bed": [],
+        "front_material": [],
+        "back_material": [],
+        "labels": [],
+        "report": "",
+        "error": "",
+    }
+    try:
+        units = _scalar(units_per_mm)
+        if units <= 0:
+            raise ValueError("Model units per mm must be positive")
+        bed_width = _scalar(bed_width_mm)
+        bed_height = _scalar(bed_height_mm)
+        gap = _scalar(view_gap)
+        pitch = bed_width + gap
+        material_curves = _curves(material)
+        if len(material_curves) != 1:
+            raise ValueError("Select exactly one closed material curve")
+        border_curves = _curves(borders)
+        if not border_curves:
+            raise ValueError("No placed borders")
+        material_polygon = _polygon(material_curves[0], 128, units)
+        border_polygons = [
+            _polygon(curve, 64, units) for curve in border_curves
+        ]
+        material_min_x = min(point[0] for point in material_polygon)
+        material_max_x = max(point[0] for point in material_polygon)
+        axis_x = (material_min_x + material_max_x) * 0.5
+        fabrication_m_segments = _segments(
+            _curves(fabrication_m), units
+        )
+        fabrication_v_segments = _segments(
+            _curves(fabrication_v), units
+        )
+        master_m_segments = _segments(_curves(master_m), units)
+        master_v_segments = _segments(_curves(master_v), units)
+        two_sided = build_two_sided(
+            material_polygon,
+            border_polygons,
+            fabrication_m_segments,
+            fabrication_v_segments,
+            registration_size=_scalar(registration_size),
+            registration_margin=_scalar(registration_margin),
+            view_gap=0.0,
+        )
+        front_cut = [
+            _translate_polygon(polygon, pitch)
+            for polygon in two_sided.front_cut
+        ]
+        master_border = list(border_polygons)
+        front_border = [
+            _translate_polygon(polygon, pitch)
+            for polygon in border_polygons
+        ]
+        back_border = [
+            mirror_polygon(polygon, axis_x, 2.0 * pitch)
+            for polygon in border_polygons
+        ]
+        mountain_score = _translate_segments(
+            two_sided.front_mountain, pitch
+        )
+        front_registration = [
+            _translate_polygon(mark.shape, pitch)
+            for mark in two_sided.registration
+        ]
+        back_cut = [
+            mirror_polygon(polygon, axis_x, 2.0 * pitch)
+            for polygon in two_sided.front_cut
+        ]
+        back_valley = [
+            (
+                mirror_polygon((segment[0],), axis_x, 2.0 * pitch)[0],
+                mirror_polygon((segment[1],), axis_x, 2.0 * pitch)[0],
+            )
+            for segment in two_sided.front_valley
+        ]
+        back_mountain = [
+            (
+                mirror_polygon((segment[0],), axis_x, 2.0 * pitch)[0],
+                mirror_polygon((segment[1],), axis_x, 2.0 * pitch)[0],
+            )
+            for segment in two_sided.front_mountain
+        ]
+        back_registration = [
+            mirror_polygon(mark.shape, axis_x, 2.0 * pitch)
+            for mark in two_sided.registration
+        ]
+        front_valley = _translate_segments(two_sided.front_valley, pitch)
+        master_material = [material_polygon]
+        mountain_material = [_translate_polygon(material_polygon, pitch)]
+        valley_material = [
+            mirror_polygon(material_polygon, axis_x, 2.0 * pitch)
+        ]
+        front_bed = [
+            (
+                (pitch, 0.0),
+                (pitch + bed_width, 0.0),
+                (pitch + bed_width, bed_height),
+                (pitch, bed_height),
+            )
+        ]
+        back_bed = [
+            (
+                (2.0 * pitch, 0.0),
+                (2.0 * pitch + bed_width, 0.0),
+                (2.0 * pitch + bed_width, bed_height),
+                (2.0 * pitch, bed_height),
+            )
+        ]
+        master_bed = [
+            (
+                (0.0, 0.0),
+                (bed_width, 0.0),
+                (bed_width, bed_height),
+                (0.0, bed_height),
+            )
+        ]
+        labels = [
+            TextDot(
+                "MASTER",
+                Point3d(
+                    (bed_width * 0.5) * units,
+                    (bed_height + 15.0) * units,
+                    0.0,
+                ),
+            ),
+            TextDot(
+                "MOUNTAIN",
+                Point3d(
+                    (pitch + bed_width * 0.5) * units,
+                    (bed_height + 15.0) * units,
+                    0.0,
+                ),
+            ),
+            TextDot(
+                "VALLEY",
+                Point3d(
+                    (2.0 * pitch + bed_width * 0.5) * units,
+                    (bed_height + 15.0) * units,
+                    0.0,
+                ),
+            ),
+        ]
+        result.update(
+            {
+                "master_bed": _polygons_to_curves(master_bed, units),
+                "master_material": [material_curves[0]],
+                "master_cut": _polygons_to_curves(
+                    border_polygons, units
+                ),
+                "master_m": _segments_to_curves(master_m_segments, units),
+                "master_v": _segments_to_curves(master_v_segments, units),
+                "master_border": _polygons_to_curves(
+                    master_border, units
+                ),
+                "front_border": _polygons_to_curves(
+                    front_border, units
+                ),
+                "back_border": _polygons_to_curves(
+                    back_border, units
+                ),
+                "front_cut": _polygons_to_curves(front_cut, units),
+                "back_cut": _polygons_to_curves(back_cut, units),
+                "front_mountain": _segments_to_curves(
+                    mountain_score, units
+                ),
+                "back_valley": _segments_to_curves(back_valley, units),
+                "front_valley": _segments_to_curves(front_valley, units),
+                "back_mountain": _segments_to_curves(back_mountain, units),
+                "front_registration": _polygons_to_curves(
+                    front_registration, units
+                ),
+                "back_registration": _polygons_to_curves(
+                    back_registration, units
+                ),
+                "front_bed": _polygons_to_curves(front_bed, units),
+                "back_bed": _polygons_to_curves(back_bed, units),
+                "front_material": _polygons_to_curves(
+                    mountain_material, units
+                ),
+                "back_material": _polygons_to_curves(
+                    valley_material, units
+                ),
+                "labels": labels,
+                "report": two_sided.report,
+                "error": two_sided.error,
+            }
+        )
+    except Exception as error:
+        result["error"] = str(error)
+    return result

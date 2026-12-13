@@ -1,0 +1,173 @@
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+from tools.verify_definitions import (
+    _count_items,
+    _find_by_nickname,
+    _runtime_errors,
+    _string_value,
+    verify_definition,
+)
+
+
+def _solve(doc):
+    doc.NewSolution(True)
+    errors = _runtime_errors(doc)
+    if errors:
+        raise AssertionError("Solver errors: " + "; ".join(errors))
+    error = _string_value(doc, "PREP Error")
+    if error:
+        raise AssertionError("Preparation error: " + error)
+
+
+def _slider(control):
+    return float(str(control.Slider.Value))
+
+
+def _select(value_list, index):
+    value_list.SelectItem(index)
+
+
+def _check_counts(doc, expected):
+    for nickname, count in expected.items():
+        actual = _count_items(_find_by_nickname(doc, nickname))
+        if actual != count:
+            raise AssertionError(
+                f"{nickname}: expected {count}, got {actual}"
+            )
+
+
+def run_preparation_acceptance(
+    path: Path, model_units_per_mm: float = 0.1
+) -> dict:
+    report = verify_definition(path, model_units_per_mm)
+    doc = report["_doc"]
+
+    import Grasshopper
+
+    canvas = Grasshopper.Instances.ActiveCanvas
+    previous = canvas.Document
+    canvas.Document = doc
+    try:
+        preparation = report["sheet_preparation"]
+        if preparation["error"]:
+            raise AssertionError(
+                "Default preparation error: " + preparation["error"]
+            )
+        two_sided = report["two_sided"]
+        if two_sided["error"]:
+            raise AssertionError(
+                "Default two-sided error: " + two_sided["error"]
+            )
+        if two_sided["frontCutCount"] != 5 or two_sided["backCutCount"] != 5:
+            raise AssertionError(
+                "Expected two borders plus three registration cut shapes per side"
+            )
+        if (
+            two_sided["frontRegistrationCount"] != 3
+            or two_sided["backRegistrationCount"] != 3
+        ):
+            raise AssertionError("Expected three registration marks per side")
+        if (
+            two_sided["frontMountainCount"] <= 0
+            or two_sided["backValleyCount"] <= 0
+        ):
+            raise AssertionError("Two-sided score geometry is empty")
+
+        defaults = {
+            "Sheet Width mm": 600,
+            "Sheet Height mm": 300,
+            "Grid Spacing mm": 100,
+            "Grid Major Every": 5,
+            "Grid Margin mm": 10,
+            "Registration Size mm": 10,
+            "Registration Inset mm": 15,
+            "Sequence Start": 1,
+        }
+        for nickname, expected in defaults.items():
+            actual = _slider(_find_by_nickname(doc, nickname))
+            if not math.isclose(actual, expected, abs_tol=1e-9):
+                raise AssertionError(
+                    f"{nickname}: expected default {expected}, got {actual}"
+                )
+
+        _check_counts(
+            doc,
+            {
+                "SHEET Outline": 1,
+                "GRID Minor": 7,
+                "GRID Major": 1,
+                "REGISTRATION Marks": 0,
+                "REGISTRATION Points": 0,
+                "FOLD IDs": 58,
+                "SEQUENCE Labels": 0,
+            },
+        )
+        report_text = _string_value(doc, "PREP Report")
+        for expected in (
+            "Fold IDs: 58 (40 M, 18 V)",
+            "Registration: three-point / corner-l",
+        ):
+            if expected not in report_text:
+                raise AssertionError(
+                    f"Default report missing: {expected}\n{report_text}"
+                )
+        for forbidden in (
+            "Sections:",
+            "Section gap:",
+            "Empty sections:",
+            "Crease source:",
+            "Fold ID mode:",
+        ):
+            if forbidden in report_text:
+                raise AssertionError(
+                    f"Section-era report line remains: {forbidden}\n{report_text}"
+                )
+
+        registration_style = _find_by_nickname(doc, "Registration Style")
+        _select(registration_style, 1)
+        _solve(doc)
+        cross_text = _string_value(doc, "PREP Report")
+        if "Registration: three-point / cross" not in cross_text:
+            raise AssertionError(
+                "Registration Style did not update to Cross\n" + cross_text
+            )
+        _select(registration_style, 0)
+        _solve(doc)
+
+        sequence_mode = _find_by_nickname(doc, "Sequence Mode")
+        _select(sequence_mode, 1)
+        _solve(doc)
+        sequence_count = _count_items(
+            _find_by_nickname(doc, "SEQUENCE Labels")
+        )
+        if sequence_count <= 0:
+            raise AssertionError("Fold-order sequence produced no labels")
+        _select(sequence_mode, 0)
+        _solve(doc)
+
+    finally:
+        canvas.Document = previous
+
+    return {
+        "status": "pass",
+        "sheetPreparation": {
+            "defaultReport": report_text,
+            "crossRegistrationReport": cross_text,
+            "defaultSheetMm": [600, 300],
+            "defaultFoldIds": 58,
+            "defaultSequenceLabels": 0,
+            "foldOrderSequenceLabels": sequence_count,
+        },
+        "twoSided": two_sided,
+        "verification": {
+            "groups": report["groups"],
+            "solverErrors": report["solver_errors"],
+            "hasCrane": report["has_crane"],
+            "defaults": report["defaults"],
+            "sequenceOptions": report["sequence_options"],
+            "registrationOptions": report["registration_options"],
+        },
+    }

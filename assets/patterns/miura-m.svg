@@ -1,0 +1,14 @@
+<svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g clip-path="url(#clip0_452_211)">
+<path d="M50 0L40 20M40 20L50 40M40 20H20M50 40L40 60M50 40H70M40 60L50 80M40 60H20" stroke-linecap="square" stroke="black"/>
+<path d="M50 0L40 20M40 20L50 40H70M40 20H20" stroke-linecap="square" stroke="#FF0000"/>
+<path d="M80 60H60" stroke-linecap="square" stroke="black"/>
+<path d="M80 20H60" stroke-linecap="square" stroke="black"/>
+<path d="M10 0L0 20L10 40M10 40L0 60L10 80M10 40H30" stroke-linecap="square" stroke="black"/>
+</g>
+<defs>
+<clipPath id="clip0_452_211">
+<rect width="80" height="80" fill="white"/>
+</clipPath>
+</defs>
+</svg>
