@@ -116,9 +116,45 @@ def _polygon_curves(polygons, units_per_mm):
     return output
 
 
+def _clip_curves_to_boundary(curves, boundary, tolerance=1e-6):
+    boundary_curves = _curves(boundary)
+    if not boundary_curves:
+        return curves
+    boundary_curve = boundary_curves[0]
+    output = []
+    for curve in curves:
+        try:
+            pieces = Rhino.Geometry.Curve.CreateBooleanIntersection(
+                curve, boundary_curve, tolerance
+            )
+        except Exception:
+            pieces = None
+        if pieces:
+            for piece in pieces:
+                if (
+                    piece is not None
+                    and piece.IsClosed
+                    and piece.GetLength() > tolerance
+                ):
+                    output.append(piece)
+        else:
+            try:
+                inside = boundary_curve.Contains(
+                    curve.PointAtNormalizedLength(0.5),
+                    Rhino.Geometry.Plane.WorldXY,
+                    tolerance,
+                )
+            except Exception:
+                inside = False
+            if inside:
+                output.append(curve)
+    return output
+
+
 def process_score_strokes(
     fabrication_m,
     fabrication_v,
+    inset_boundary,
     stroke_width_mm,
     stroke_end,
     units_per_mm,
@@ -150,8 +186,14 @@ def process_score_strokes(
         v_segments = _curve_segments(fabrication_v, units)
         m_polygons = stroke_segments(m_segments, width, end_style)
         v_polygons = stroke_segments(v_segments, width, end_style)
-        result["fabrication_m_stroke"] = _polygon_curves(m_polygons, units)
-        result["fabrication_v_stroke"] = _polygon_curves(v_polygons, units)
+        m_curves = _polygon_curves(m_polygons, units)
+        v_curves = _polygon_curves(v_polygons, units)
+        result["fabrication_m_stroke"] = _clip_curves_to_boundary(
+            m_curves, inset_boundary, 1e-6
+        )
+        result["fabrication_v_stroke"] = _clip_curves_to_boundary(
+            v_curves, inset_boundary, 1e-6
+        )
         result["report"] = (
             f"Score stroke: {width:.2f} mm / {end_style}; "
             f"Mountain strokes: {len(m_polygons)}; "

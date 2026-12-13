@@ -65,6 +65,10 @@ class FoldIdTests(unittest.TestCase):
         self.assertEqual(sequence_labels(records, "off", 1), [])
         labels = sequence_labels(records, "fold", 1)
         self.assertEqual([text for text, _ in labels], ["1", "2"])
+        self.assertNotEqual(labels[0][1], records[0].midpoint)
+        self.assertGreaterEqual(
+            abs(labels[0][1][1] - records[0].midpoint[1]), 8.0
+        )
 
     def test_unknown_sequence_mode_is_rejected(self):
         records = assign_fold_ids([((0, 0), (1, 0))], [], "F")

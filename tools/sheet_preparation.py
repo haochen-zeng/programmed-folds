@@ -313,15 +313,81 @@ def assign_fold_ids(
     return records
 
 
+def _sequence_label_point(record: FoldRecord, offset: float) -> Point:
+    dx = record.end[0] - record.start[0]
+    dy = record.end[1] - record.start[1]
+    length = math.hypot(dx, dy)
+    if length <= _TOLERANCE:
+        return record.midpoint
+    nx, ny = -dy / length, dx / length
+    return (
+        record.midpoint[0] + nx * offset,
+        record.midpoint[1] + ny * offset,
+    )
+
+
+def _label_candidates(
+    record: FoldRecord,
+    radii=(8.0, 10.0, 12.0, 14.0, 16.0, 18.0, 20.0, 24.0, 28.0, 32.0),
+):
+    dx = record.end[0] - record.start[0]
+    dy = record.end[1] - record.start[1]
+    length = math.hypot(dx, dy)
+    if length <= _TOLERANCE:
+        return [record.midpoint]
+    normal_angle = math.atan2(dx, -dy)
+    candidates = []
+    for radius in radii:
+        for offset_index in (
+            0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8
+        ):
+            angle = normal_angle + offset_index * math.pi / 8.0
+            candidates.append(
+                (
+                    record.midpoint[0] + radius * math.cos(angle),
+                    record.midpoint[1] + radius * math.sin(angle),
+                )
+            )
+    return candidates
+
+
+def _label_is_clear(
+    point: Point,
+    avoid_points: list[Point],
+    placed: list[Point],
+    bounds: Rect | None,
+    clearance: float,
+) -> bool:
+    if bounds is not None:
+        x0, y0, x1, y1 = bounds
+        if not (
+            x0 + 1.0 <= point[0] <= x1 - 1.0
+            and y0 + 1.0 <= point[1] <= y1 - 1.0
+        ):
+            return False
+    for other in avoid_points:
+        if math.hypot(point[0] - other[0], point[1] - other[1]) < clearance:
+            return False
+    for other in placed:
+        if math.hypot(point[0] - other[0], point[1] - other[1]) < clearance:
+            return False
+    return True
+
+
 def sequence_labels(
     records: list[FoldRecord],
     mode: str,
     start: int,
+    offset: float = 6.0,
+    avoid_points: list[Point] | None = None,
+    bounds: Rect | None = None,
+    clearance: float = 8.0,
 ) -> list[tuple[str, Point]]:
     if mode == "off":
         return []
     if mode != "fold":
         raise ValueError(f"Unknown sequence mode: {mode}")
+    avoid = list(avoid_points or [])
     ordered = sorted(
         records,
         key=lambda record: (
@@ -329,10 +395,24 @@ def sequence_labels(
             record.midpoint[0],
         ),
     )
-    return [
-        (str(int(start) + rank), record.midpoint)
-        for rank, record in enumerate(ordered)
-    ]
+    placed: list[Point] = []
+    labels: list[tuple[str, Point]] = []
+    for rank, record in enumerate(ordered):
+        candidate = next(
+            (
+                point
+                for point in _label_candidates(record)
+                if _label_is_clear(
+                    point, avoid, placed, bounds, clearance
+                )
+            ),
+            None,
+        )
+        if candidate is None:
+            candidate = _sequence_label_point(record, offset)
+        placed.append(candidate)
+        labels.append((str(int(start) + rank), candidate))
+    return labels
 
 
 def fold_labels(
@@ -493,6 +573,8 @@ def build_plan(
         records,
         settings.sequence_mode,
         settings.sequence_start,
+        avoid_points=[record.midpoint for record in records],
+        bounds=sheet,
     )
 
     warnings: list[str] = []

@@ -885,6 +885,7 @@ def _embedded_score_stroke_source():
 stroke_result = process_score_strokes(
     fabrication_m,
     fabrication_v,
+    inset_boundary,
     stroke_width_mm,
     stroke_end,
     units_per_mm,
@@ -1098,6 +1099,7 @@ def _build_unit_field_layout(
     stroke_inputs = [
         ("fabrication_m", GH_ParamAccess.list, "Curve"),
         ("fabrication_v", GH_ParamAccess.list, "Curve"),
+        ("inset_boundary", GH_ParamAccess.list, "Curve"),
         ("stroke_width_mm", GH_ParamAccess.item, "double"),
         ("stroke_end", GH_ParamAccess.item, "double"),
         ("units_per_mm", GH_ParamAccess.item, "double"),
@@ -1121,6 +1123,7 @@ def _build_unit_field_layout(
     stroke_sources = [
         output_params["fabrication_m"],
         output_params["fabrication_v"],
+        output_params["inset_boundary"],
         stroke_width,
         stroke_end,
         units,
@@ -2403,6 +2406,7 @@ def _embedded_two_sided_source():
 two_result = process_two_sided(
     material,
     borders,
+    inset_boundary,
     master_m,
     master_v,
     fabrication_m,
@@ -2455,6 +2459,7 @@ error = two_result["error"]
 def _build_two_sided_group(
     doc,
     nesting,
+    inset_boundary,
     master_m,
     master_v,
     fabrication_m,
@@ -2522,6 +2527,7 @@ def _build_two_sided_group(
         [
             ("material", GH_ParamAccess.item, "Curve"),
             ("borders", GH_ParamAccess.list, "Curve"),
+            ("inset_boundary", GH_ParamAccess.list, "Curve"),
             ("master_m", GH_ParamAccess.list, "Curve"),
             ("master_v", GH_ParamAccess.list, "Curve"),
             ("fabrication_m", GH_ParamAccess.list, "Curve"),
@@ -2567,6 +2573,7 @@ def _build_two_sided_group(
         [
             nesting["material"],
             nesting["placed"],
+            inset_boundary,
             master_m,
             master_v,
             fabrication_m,
@@ -2753,6 +2760,7 @@ def _build_definition_impl(
     two_sided = _build_two_sided_group(
         doc,
         nesting,
+        layout["insetBoundary"],
         layout["master"][0],
         layout["master"][1],
         layout["fabrication"][0],

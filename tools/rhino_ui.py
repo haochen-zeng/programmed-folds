@@ -169,30 +169,25 @@ LAYER_BAKES = {
             "MASTER V",
         ],
     ),
-    "PF_MOUNTAIN_CUT": (
-        sd.Color.FromArgb(60, 60, 60),
-        ["FRONT Cut"],
+    "PF_REGISTRATION": (
+        sd.Color.FromArgb(200, 0, 160),
+        ["FRONT Registration"],
     ),
     "PF_MOUNTAIN_SCORE": (
         sd.Color.FromArgb(220, 30, 30),
         ["FRONT Mountain"],
     ),
-    "PF_VALLEY_CUT": (
-        sd.Color.FromArgb(60, 60, 60),
-        ["BACK Cut"],
-    ),
     "PF_VALLEY_SCORE": (
         sd.Color.FromArgb(30, 80, 210),
         ["BACK Valley"],
     ),
-    "PF_FABRICATION": (
+    "PF_PART_OUTLINE": (
         sd.Color.FromArgb(0, 150, 80),
-        [
-            "FABRICATION M",
-            "FABRICATION V",
-            "TRIM Circles",
-            "INSET Boundary",
-        ],
+        ["FRONT Border"],
+    ),
+    "PF_HELPERS": (
+        sd.Color.FromArgb(255, 140, 0),
+        ["TRIM Circles", "INSET Boundary"],
     ),
 }
 
@@ -630,13 +625,10 @@ def build_form():
                     + ", ".join(layer_keys)
                     + "."
                 )
-                if (
-                    "PF_MOUNTAIN_CUT" in layer_keys
-                    or "PF_VALLEY_CUT" in layer_keys
-                ):
+                if "PF_HELPERS" in layer_keys:
                     message += (
-                        "\nRegistration is included in the mountain and "
-                        "valley cut layers."
+                        "\nHelper geometry is reference only; it is not part "
+                        "of the cut sequence."
                     )
                 status.Text = message
             except Exception:
@@ -651,19 +643,20 @@ def build_form():
     bake_layout.AddRow(include_beds)
 
     bake_specs = [
+        ("Bake registration", ["PF_REGISTRATION"]),
+        ("Bake mountain", ["PF_MOUNTAIN_SCORE"]),
+        ("Bake valley", ["PF_VALLEY_SCORE"]),
+        ("Bake part outline", ["PF_PART_OUTLINE"]),
         ("Bake master", ["PF_MASTER"]),
-        ("Bake mountain", ["PF_MOUNTAIN_CUT", "PF_MOUNTAIN_SCORE"]),
-        ("Bake valley", ["PF_VALLEY_CUT", "PF_VALLEY_SCORE"]),
-        ("Bake fabrication", ["PF_FABRICATION"]),
+        ("Bake helpers", ["PF_HELPERS"]),
         (
             "Bake all",
             [
-                "PF_MASTER",
-                "PF_MOUNTAIN_CUT",
+                "PF_REGISTRATION",
                 "PF_MOUNTAIN_SCORE",
-                "PF_VALLEY_CUT",
                 "PF_VALLEY_SCORE",
-                "PF_FABRICATION",
+                "PF_PART_OUTLINE",
+                "PF_MASTER",
             ],
         ),
     ]
