@@ -205,6 +205,9 @@ REPORT_NAMES = [
     "FOLD ID Report",
 ]
 
+DEFAULT_WIDTH = 880
+COMPACT_HEIGHT = 680
+
 _FORM = None
 
 
@@ -433,7 +436,7 @@ def build_form():
 
     form = forms.Form()
     form.Title = "Programmed Folds"
-    form.ClientSize = drawing.Size(880, 880)
+    form.ClientSize = drawing.Size(DEFAULT_WIDTH, COMPACT_HEIGHT)
     form.Padding = drawing.Padding(10, 10, 10, 20)
     try:
         if Rhino.UI.RhinoEtoApp.MainWindow is not None:
@@ -446,7 +449,7 @@ def build_form():
         pass
 
     tabs = forms.TabControl()
-    tabs.Height = 430
+    tabs.Height = 200
     bindings = []
 
     by_category = {}
@@ -545,7 +548,7 @@ def build_form():
     reports_page.Text = "Reports"
     reports_area = forms.TextArea()
     reports_area.ReadOnly = True
-    reports_area.Height = 390
+    reports_area.Height = 140
     reports_area.Text = _reports_text(gh_doc)
     try:
         reports_area.Wrap = False
@@ -571,7 +574,8 @@ def build_form():
 
     status = forms.TextArea()
     status.ReadOnly = True
-    status.Height = 64
+    status.Height = 56
+    status.MinimumSize = drawing.Size(0, 56)
     status.Text = (
         "Loaded " + CANONICAL + "\n"
         "Press Apply and Solve before baking."
@@ -658,8 +662,38 @@ def build_form():
             ],
         ),
     ]
-    for label, keys in bake_specs:
-        bake_layout.AddRow(_make_button(label, make_bake_handler(keys)))
+    paired_specs = bake_specs[:-1]
+    button_table = forms.TableLayout()
+    button_table.Spacing = drawing.Size(6, 6)
+    for index in range(0, len(paired_specs), 2):
+        left_label, left_keys = paired_specs[index]
+        left = _make_button(
+            left_label, make_bake_handler(left_keys)
+        )
+        right_spec = (
+            paired_specs[index + 1]
+            if index + 1 < len(paired_specs)
+            else None
+        )
+        if right_spec is None:
+            cell = forms.TableCell(left)
+            cell.ScaleWidth = True
+            button_table.Rows.Add(forms.TableRow(cell))
+        else:
+            right_label, right_keys = right_spec
+            right = _make_button(
+                right_label, make_bake_handler(right_keys)
+            )
+            left_cell = forms.TableCell(left)
+            right_cell = forms.TableCell(right)
+            left_cell.ScaleWidth = True
+            right_cell.ScaleWidth = True
+            button_table.Rows.Add(
+                forms.TableRow(left_cell, right_cell)
+            )
+    bake_layout.AddRow(button_table)
+    all_label, all_keys = bake_specs[-1]
+    bake_layout.AddRow(_make_button(all_label, make_bake_handler(all_keys)))
 
     bake_group = forms.GroupBox()
     bake_group.Text = "Bake to Rhino layers"
@@ -700,7 +734,7 @@ def build_form():
 
     bake_group.MinimumSize = drawing.Size(0, 220)
     bottom.MinimumSize = drawing.Size(0, 350)
-    form.MinimumSize = drawing.Size(760, 680)
+    form.MinimumSize = drawing.Size(760, COMPACT_HEIGHT)
 
     resizing = [False]
 
@@ -719,6 +753,7 @@ def build_form():
                 + form.Padding.Bottom
             )
             tabs.Height = max(160, client_height - fixed_height)
+            reports_area.Height = max(120, tabs.Height - 60)
         except Exception:
             pass
         finally:
