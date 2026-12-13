@@ -25,6 +25,7 @@ from Grasshopper.Kernel import (
 from Grasshopper.Kernel.Data import GH_Path
 from Grasshopper.Kernel.Types import GH_Curve, GH_Number, GH_String
 
+from tools.layout_profile import apply_entries, load_entries
 from tools.session_safety import validate_session_paths
 from tools.material_profiles import DEFAULT_PROFILE_JSON
 from tools.svg_pattern_library import PatternRecord, Polyline
@@ -90,6 +91,21 @@ def _gh_curve(polyline: Polyline, model_units_per_mm: float):
 def _set_pivot(obj, x: float, y: float) -> None:
     obj.CreateAttributes()
     obj.Attributes.Pivot = PointF(float(x), float(y))
+
+
+def _apply_saved_layout(doc) -> int:
+    entries = load_entries()
+    if not entries:
+        return 0
+    return apply_entries(
+        list(doc.Objects),
+        entries,
+        key_fn=lambda obj: (
+            getattr(obj, "NickName", ""),
+            obj.GetType().Name,
+        ),
+        set_pivot=_set_pivot,
+    )
 
 
 def _add_param(doc, param, x: float, y: float, name: str, nickname: str):
@@ -1606,7 +1622,6 @@ prep_result = process_sheet_preparation(
     sequence_mode,
     sequence_start,
     show_grid,
-    show_registration,
     show_dimensions,
 )
 sheet_outline = prep_result["sheet_outline"]
@@ -1639,17 +1654,22 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
         doc,
         1760,
         1800,
-        "Label Mode",
-        "Label Mode",
+        "Label",
+        "Label",
         [("Fold ID", "0"), ("Sequence", "1")],
     )
     registration_style = _add_named_value_list(
         doc,
         1760,
         2200,
-        "Registration Style",
-        "Registration Style",
-        [("Corner L", "0"), ("Cross", "1"), ("Circle", "2")],
+        "Registration",
+        "Registration",
+        [
+            ("Corner L", "0"),
+            ("Cross", "1"),
+            ("Circle", "2"),
+            ("None", "3"),
+        ],
     )
     registration_set = _add_named_value_list(
         doc,
@@ -1758,11 +1778,8 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
     )
 
     show_grid = _add_boolean(doc, 1760, 2940, "Show grid", "Show Grid", True)
-    show_registration = _add_boolean(
-        doc, 1760, 3000, "Show registration", "Show Registration", False
-    )
     show_dimensions = _add_boolean(
-        doc, 1760, 3060, "Show dimensions", "Show Dimensions", True
+        doc, 1760, 3000, "Show dimensions", "Show Dimensions", True
     )
 
     inputs = [
@@ -1787,7 +1804,6 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
         ("sequence_mode", GH_ParamAccess.item, "double"),
         ("sequence_start", GH_ParamAccess.item, "double"),
         ("show_grid", GH_ParamAccess.item, "bool"),
-        ("show_registration", GH_ParamAccess.item, "bool"),
         ("show_dimensions", GH_ParamAccess.item, "bool"),
     ]
     outputs = [
@@ -1838,7 +1854,6 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
         sequence_mode,
         sequence_start,
         show_grid,
-        show_registration,
         show_dimensions,
     ]
     for index, source_value in enumerate(sources):
@@ -1920,7 +1935,6 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
             units,
             fold_prefix,
             show_grid,
-            show_registration,
             show_dimensions,
             script,
             *output_params.values(),
@@ -2891,6 +2905,7 @@ def _build_definition_impl(
     ]
     groups.append(_add_group(doc, "RENDERING", render_objects))
     _include_preview_swatches(doc, groups)
+    layout_objects = _apply_saved_layout(doc)
     doc.NewSolution(True)
     errors = _runtime_messages(doc)
 
@@ -2905,6 +2920,7 @@ def _build_definition_impl(
         "groupNames": [group.Name for group in groups],
         "selectorValues": ["{0}", "{1}", "{2}", "{3}"],
         "solverErrors": errors,
+        "layoutObjects": layout_objects,
         "unitsPerMm": model_units_per_mm,
         "defaults": {
             "targetSizeMm": float(str(target.Slider.Value)),

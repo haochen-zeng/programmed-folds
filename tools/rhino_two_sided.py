@@ -282,6 +282,7 @@ def process_two_sided(
             0: "corner-l",
             1: "cross",
             2: "circle",
+            3: "none",
         }
         registration_sets = {
             0: "three-point",

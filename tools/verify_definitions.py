@@ -47,7 +47,7 @@ FORBIDDEN_NICKNAMES = {
 SELECTOR_EXPRESSIONS = ["0", "1", "2", "3"]
 DEFAULT_PATTERN = "Yoshimura"
 LABEL_OPTIONS = ["Fold ID", "Sequence"]
-REGISTRATION_OPTIONS = ["Corner L", "Cross", "Circle"]
+REGISTRATION_OPTIONS = ["Corner L", "Cross", "Circle", "None"]
 
 REQUIRED_REPORT_KEYS = frozenset(
     {
@@ -286,8 +286,8 @@ def _verify_definition_impl(
         raise AssertionError("Pattern selector has no saved default item")
     selector_values = selector_contract(expressions, str(selected_item.Name))
 
-    sequence_source = _find_by_nickname(doc, "Label Mode")
-    registration_source = _find_by_nickname(doc, "Registration Style")
+    sequence_source = _find_by_nickname(doc, "Label")
+    registration_source = _find_by_nickname(doc, "Registration")
     sequence_options = [str(item.Name) for item in sequence_source.ListItems]
     registration_options = [
         str(item.Name) for item in registration_source.ListItems
@@ -457,14 +457,14 @@ def _verify_definition_impl(
         "sheetHeightMm": float(
             str(_find_by_nickname(doc, "Sheet Height mm").Slider.Value)
         ),
-        "registrationStyle": str(
+        "registration": str(
             _find_by_nickname(
-                doc, "Registration Style"
+                doc, "Registration"
             ).FirstSelectedItem.Name
         ),
-        "labelMode": str(
+        "label": str(
             _find_by_nickname(
-                doc, "Label Mode"
+                doc, "Label"
             ).FirstSelectedItem.Name
         ),
     }

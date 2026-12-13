@@ -100,8 +100,8 @@ def run_preparation_acceptance(
                 "SHEET Outline": 1,
                 "GRID Minor": 7,
                 "GRID Major": 1,
-                "REGISTRATION Marks": 0,
-                "REGISTRATION Points": 0,
+                "REGISTRATION Marks": 6,
+                "REGISTRATION Points": 3,
                 "FOLD IDs": 58,
                 "SEQUENCE Labels": 0,
                 "FABRICATION M": 236,
@@ -127,7 +127,7 @@ def run_preparation_acceptance(
         for expected in (
             "Fold IDs: 58 (40 M, 18 V)",
             "Registration: three-point / corner-l",
-            "Label mode: id",
+            "Label: Fold ID",
         ):
             if expected not in report_text:
                 raise AssertionError(
@@ -145,18 +145,41 @@ def run_preparation_acceptance(
                     f"Section-era report line remains: {forbidden}\n{report_text}"
                 )
 
-        registration_style = _find_by_nickname(doc, "Registration Style")
+        registration_style = _find_by_nickname(doc, "Registration")
         _select(registration_style, 1)
         _solve(doc)
         cross_text = _string_value(doc, "PREP Report")
         if "Registration: three-point / cross" not in cross_text:
             raise AssertionError(
-                "Registration Style did not update to Cross\n" + cross_text
+                "Registration did not update to Cross\n" + cross_text
+            )
+        _select(registration_style, 3)
+        _solve(doc)
+        none_text = _string_value(doc, "PREP Report")
+        if "Registration: off" not in none_text:
+            raise AssertionError(
+                "Registration None did not turn registration off\n"
+                + none_text
+            )
+        none_registration_count = _count_items(
+            _find_by_nickname(doc, "FRONT Registration")
+        )
+        none_cut_count = _count_items(
+            _find_by_nickname(doc, "FRONT Cut")
+        )
+        if none_registration_count != 0:
+            raise AssertionError(
+                "Registration None still produced marks: "
+                f"{none_registration_count}"
+            )
+        if none_cut_count != 2:
+            raise AssertionError(
+                f"Registration None cut count expected 2, got {none_cut_count}"
             )
         _select(registration_style, 0)
         _solve(doc)
 
-        sequence_mode = _find_by_nickname(doc, "Label Mode")
+        sequence_mode = _find_by_nickname(doc, "Label")
         _select(sequence_mode, 1)
         _solve(doc)
         sequence_count = _count_items(
@@ -187,6 +210,9 @@ def run_preparation_acceptance(
             "defaultFoldIds": 58,
             "defaultSequenceLabels": 0,
             "foldOrderSequenceLabels": sequence_count,
+            "noneRegistrationReport": none_text,
+            "noneRegistrationCount": none_registration_count,
+            "noneCutCount": none_cut_count,
         },
         "twoSided": two_sided,
         "verification": {

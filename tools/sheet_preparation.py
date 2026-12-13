@@ -271,7 +271,6 @@ class PreparationSettings:
     sequence_mode: str = "id"
     sequence_start: int = 1
     show_grid: bool = True
-    show_registration: bool = True
     show_dimensions: bool = True
 
 
@@ -347,6 +346,17 @@ def preparation_report(
 ) -> str:
     mountain = sum(1 for record in records if record.source == "M")
     valley = sum(1 for record in records if record.source == "V")
+    if settings.registration_style == "none":
+        registration_text = "Registration: off"
+    else:
+        registration_text = (
+            f"Registration: {settings.registration_set} / "
+            f"{settings.registration_style}; "
+            f"size {settings.registration_size_mm:.1f} mm"
+        )
+    label_text = (
+        "Fold ID" if settings.sequence_mode == "id" else "Sequence"
+    )
     lines = [
         "SHEET PREPARATION",
         (
@@ -358,12 +368,8 @@ def preparation_report(
             f"Grid: {settings.grid_spacing_mm:.1f} mm; major every "
             f"{settings.grid_major_every}; margin {settings.grid_margin_mm:.1f} mm"
         ),
-        (
-            f"Registration: {settings.registration_set} / "
-            f"{settings.registration_style}; "
-            f"size {settings.registration_size_mm:.1f} mm"
-        ),
-        f"Label mode: {settings.sequence_mode}",
+        registration_text,
+        f"Label: {label_text}",
         f"Fold IDs: {len(records)} ({mountain} M, {valley} V)",
     ]
     if warnings:
@@ -429,7 +435,12 @@ def build_plan(
     fabrication_v: list[Segment],
     tolerance: float = 1e-9,
 ) -> PreparationPlan:
-    if settings.registration_style not in {"corner-l", "cross", "circle"}:
+    if settings.registration_style not in {
+        "corner-l",
+        "cross",
+        "circle",
+        "none",
+    }:
         raise ValueError(
             f"Unknown registration style: {settings.registration_style}"
         )
@@ -467,7 +478,7 @@ def build_plan(
     ]
 
     registration: list[RegistrationMark] = []
-    if settings.show_registration:
+    if settings.registration_style != "none":
         registration = registration_marks(
             sheet,
             settings.registration_style,

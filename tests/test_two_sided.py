@@ -48,6 +48,26 @@ class TwoSidedTests(unittest.TestCase):
         self.assertEqual(len(cross[0].shape), 12)
         self.assertEqual(len(corner[0].shape), 6)
 
+    def test_registration_none_disables_marks(self):
+        material = rect(0, 0, 300, 300)
+        border = rect(0, 0, 120, 80)
+        self.assertEqual(
+            place_registration(
+                material, [border], 3.0, 5.0, style="none"
+            ),
+            [],
+        )
+        result = build_two_sided(
+            material,
+            [border],
+            [((10, 10), (100, 10))],
+            [((10, 20), (100, 20))],
+            registration_style="none",
+        )
+        self.assertEqual(result.registration, [])
+        self.assertEqual(len(result.front_cut), 1)
+        self.assertIn("Registration: none", result.report)
+
     def test_registration_sets_change_mark_count(self):
         material = rect(0, 0, 300, 300)
         border = rect(0, 0, 120, 80)
@@ -111,7 +131,7 @@ class TwoSidedTests(unittest.TestCase):
         )
         self.assertEqual(len(result.registration), 4)
         self.assertIn(
-            "Registration style: cross / four-corner", result.report
+            "Registration: cross / four-corner", result.report
         )
 
 

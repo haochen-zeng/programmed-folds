@@ -12,7 +12,12 @@ except ImportError:
     pass
 
 
-REGISTRATION_STYLES = {0: "corner-l", 1: "cross", 2: "circle"}
+REGISTRATION_STYLES = {
+    0: "corner-l",
+    1: "cross",
+    2: "circle",
+    3: "none",
+}
 REGISTRATION_SETS = {
     0: "three-point",
     1: "four-corner",
@@ -180,7 +185,6 @@ def process_sheet_preparation(
     sequence_mode,
     sequence_start,
     show_grid,
-    show_registration,
     show_dimensions,
 ):
     result = {
@@ -213,7 +217,7 @@ def process_sheet_preparation(
             raise ValueError("Unknown registration set")
         if sequence_index not in SEQUENCE_MODES:
             raise ValueError(
-                "Label mode must be 0 (Fold ID) or 1 (Sequence)"
+                "Label must be 0 (Fold ID) or 1 (Sequence)"
             )
         settings = PreparationSettings(
             sheet_width_mm=_scalar(sheet_width_mm),
@@ -231,7 +235,6 @@ def process_sheet_preparation(
             sequence_mode=SEQUENCE_MODES[sequence_index],
             sequence_start=int(round(_scalar(sequence_start))),
             show_grid=_boolean(show_grid, True),
-            show_registration=_boolean(show_registration, True),
             show_dimensions=_boolean(show_dimensions, True),
         )
         master_m_segments = _curve_segments(master_m, units)

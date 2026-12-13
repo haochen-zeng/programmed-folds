@@ -216,10 +216,12 @@ def place_registration(
                 candidates.append(point)
             y += step
         x += step
-    if style not in {"circle", "cross", "corner-l"}:
+    if style not in {"circle", "cross", "corner-l", "none"}:
         raise ValueError(f"Unknown registration style: {style}")
     if mark_set not in {"three-point", "four-corner", "edge-midpoints"}:
         raise ValueError(f"Unknown registration set: {mark_set}")
+    if style == "none":
+        return []
 
     if mark_set == "three-point":
         if len(candidates) < 3:
@@ -332,7 +334,7 @@ def build_two_sided(
         "TWO-SIDED FABRICATION",
         f"Registration marks: {len(marks)} cut-through marks in waste",
         (
-            f"Registration style: {registration_style} / {registration_set}; "
+            f"Registration: {registration_style} / {registration_set}; "
             f"size {registration_size:.1f} mm"
         ),
         f"Flip axis: vertical centreline at X={axis_x:.1f} mm",
