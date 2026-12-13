@@ -128,6 +128,33 @@ def _segments_to_curves(segments, units_per_mm):
     return output
 
 
+def _inset_boundary(curve, distance, plane, tolerance):
+    if distance <= tolerance:
+        return curve
+    for signed_distance in (distance, -distance):
+        try:
+            offsets = curve.Offset(
+                plane,
+                signed_distance,
+                tolerance,
+                Rhino.Geometry.CurveOffsetCornerStyle.Sharp,
+            )
+        except Exception:
+            offsets = None
+        if not offsets:
+            continue
+        for offset in offsets:
+            if not offset.IsClosed:
+                continue
+            sample = offset.PointAtNormalizedLength(0.5)
+            if (
+                curve.Contains(sample, plane, tolerance)
+                == Rhino.Geometry.PointContainment.Inside
+            ):
+                return offset
+    return curve
+
+
 def _clip_curves_to_boundaries(curves, boundary_curves, tolerance=1e-6):
     if not boundary_curves:
         return curves
@@ -202,6 +229,7 @@ def _translate_segments(segments, offset_x):
 def process_two_sided(
     material,
     borders,
+    boundary_inset_mm,
     master_m,
     master_v,
     fabrication_m,
@@ -246,6 +274,8 @@ def process_two_sided(
         units = _scalar(units_per_mm)
         if units <= 0:
             raise ValueError("Model units per mm must be positive")
+        inset_distance = _scalar(boundary_inset_mm) * units
+        inset_plane = Rhino.Geometry.Plane.WorldXY
         style_index = int(round(_scalar(registration_style)))
         set_index = int(round(_scalar(registration_set)))
         registration_styles = {
@@ -355,6 +385,14 @@ def process_two_sided(
         front_valley = _translate_segments(two_sided.front_valley, pitch)
         front_border_curves = _polygons_to_curves(front_border, units)
         back_border_curves = _polygons_to_curves(back_border, units)
+        front_score_boundaries = [
+            _inset_boundary(curve, inset_distance, inset_plane, 1e-6)
+            for curve in front_border_curves
+        ]
+        back_score_boundaries = [
+            _inset_boundary(curve, inset_distance, inset_plane, 1e-6)
+            for curve in back_border_curves
+        ]
         master_material = [material_polygon]
         mountain_material = [_translate_polygon(material_polygon, pitch)]
         valley_material = [
@@ -440,16 +478,16 @@ def process_two_sided(
                 "front_cut": _polygons_to_curves(front_cut, units),
                 "back_cut": _polygons_to_curves(back_cut, units),
                 "front_mountain": score_curves(
-                    mountain_score, front_border_curves
+                    mountain_score, front_score_boundaries
                 ),
                 "back_valley": score_curves(
-                    back_valley, back_border_curves
+                    back_valley, back_score_boundaries
                 ),
                 "front_valley": score_curves(
-                    front_valley, front_border_curves
+                    front_valley, front_score_boundaries
                 ),
                 "back_mountain": score_curves(
-                    back_mountain, back_border_curves
+                    back_mountain, back_score_boundaries
                 ),
                 "front_registration": _polygons_to_curves(
                     front_registration, units

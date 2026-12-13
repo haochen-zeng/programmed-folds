@@ -1123,7 +1123,7 @@ def _build_unit_field_layout(
     stroke_sources = [
         output_params["fabrication_m"],
         output_params["fabrication_v"],
-        region_boundary,
+        output_params["inset_boundary"],
         stroke_width,
         stroke_end,
         units,
@@ -2406,6 +2406,7 @@ def _embedded_two_sided_source():
 two_result = process_two_sided(
     material,
     borders,
+    boundary_inset_mm,
     master_m,
     master_v,
     fabrication_m,
@@ -2458,6 +2459,7 @@ error = two_result["error"]
 def _build_two_sided_group(
     doc,
     nesting,
+    boundary_inset,
     master_m,
     master_v,
     fabrication_m,
@@ -2525,6 +2527,7 @@ def _build_two_sided_group(
         [
             ("material", GH_ParamAccess.item, "Curve"),
             ("borders", GH_ParamAccess.list, "Curve"),
+            ("boundary_inset_mm", GH_ParamAccess.item, "double"),
             ("master_m", GH_ParamAccess.list, "Curve"),
             ("master_v", GH_ParamAccess.list, "Curve"),
             ("fabrication_m", GH_ParamAccess.list, "Curve"),
@@ -2570,6 +2573,7 @@ def _build_two_sided_group(
         [
             nesting["material"],
             nesting["placed"],
+            boundary_inset,
             master_m,
             master_v,
             fabrication_m,
@@ -2756,6 +2760,7 @@ def _build_definition_impl(
     two_sided = _build_two_sided_group(
         doc,
         nesting,
+        layout["boundaryInset"],
         layout["master"][0],
         layout["master"][1],
         layout["fabrication"][0],
