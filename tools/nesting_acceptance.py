@@ -37,6 +37,28 @@ def _rectangle(width, height, units):
     )
 
 
+def _notched_polyline(units):
+    import Rhino
+
+    points_mm = [
+        (50, 50),
+        (150, 50),
+        (150, 100),
+        (100, 100),
+        (100, 150),
+        (50, 150),
+        (50, 50),
+    ]
+    points = [
+        Rhino.Geometry.Point3d(x * units, y * units, 0.0)
+        for x, y in points_mm
+    ]
+    curve = Rhino.Geometry.PolylineCurve(
+        Rhino.Geometry.Polyline(points)
+    )
+    return curve, points_mm
+
+
 def _set_curve(param, curves):
     param.PersistentData.Clear()
     for curve in curves:
@@ -132,6 +154,15 @@ def run_nesting_acceptance(
         if restored["placed"] != 2 or restored["unplaced"] != 0:
             raise AssertionError("Default nesting was not restored")
 
+        from tools.rhino_nesting import _polygon
+
+        notched, expected_points = _notched_polyline(model_units_per_mm)
+        polygon = _polygon(notched, 64, model_units_per_mm)
+        if polygon != tuple(expected_points[:-1]):
+            raise AssertionError(
+                "Polyline nesting lost exact vertices: " + repr(polygon)
+            )
+
         master_after = {
             "M": _measure(_find_by_nickname(doc, "MASTER M"), model_units_per_mm),
             "V": _measure(_find_by_nickname(doc, "MASTER V"), model_units_per_mm),
@@ -155,6 +186,7 @@ def run_nesting_acceptance(
             "cancelTested": True,
             "materialCount": 1,
             "geometryUnchanged": True,
+            "polylineVerticesExact": True,
         },
         "verification": {
             "groups": report["groups"],

@@ -30,6 +30,28 @@ def _select(value_list, index):
     value_list.SelectItem(index)
 
 
+def _notched_polyline(units):
+    import Rhino
+
+    points_mm = [
+        (50, 50),
+        (150, 50),
+        (150, 100),
+        (100, 100),
+        (100, 150),
+        (50, 150),
+        (50, 50),
+    ]
+    points = [
+        Rhino.Geometry.Point3d(x * units, y * units, 0.0)
+        for x, y in points_mm
+    ]
+    curve = Rhino.Geometry.PolylineCurve(
+        Rhino.Geometry.Polyline(points)
+    )
+    return curve, tuple(points_mm)
+
+
 def _check_counts(doc, expected):
     for nickname, count in expected.items():
         actual = _count_items(_find_by_nickname(doc, nickname))
@@ -88,6 +110,17 @@ def run_preparation_acceptance(
             or two_sided["backValleyCount"] <= 0
         ):
             raise AssertionError("Two-sided score geometry is empty")
+
+        from tools.rhino_two_sided import _polygon as two_sided_polygon
+
+        notched, expected_points = _notched_polyline(model_units_per_mm)
+        if (
+            two_sided_polygon(notched, 64, model_units_per_mm)
+            != expected_points[:-1]
+        ):
+            raise AssertionError(
+                "Two-sided processing lost exact polyline vertices"
+            )
 
         defaults = {
             "Sheet Width mm": 600,
@@ -229,6 +262,7 @@ def run_preparation_acceptance(
             "layoutMismatches": mismatches,
         },
         "twoSided": two_sided,
+        "polylineVerticesExact": True,
         "verification": {
             "groups": report["groups"],
             "solverErrors": report["solver_errors"],

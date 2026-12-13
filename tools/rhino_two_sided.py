@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import math
+
 import Rhino
 from Rhino.Geometry import Point3d, PolylineCurve, TextDot
 
@@ -52,21 +54,61 @@ def _curves(value):
     return output
 
 
+def _polyline_points(curve):
+    try:
+        ok, polyline = curve.TryGetPolyline()
+    except Exception:
+        ok, polyline = False, None
+    if ok and polyline is not None and polyline.Count >= 3:
+        return list(polyline)
+    try:
+        polyline = curve.ToPolyline(
+            0.001,
+            math.radians(0.1),
+            0.0,
+            0.0,
+        )
+    except Exception:
+        polyline = None
+    if polyline is not None and polyline.Count >= 3:
+        return list(polyline)
+    return None
+
+
 def _polygon(curve, samples, units_per_mm):
     if not curve.IsClosed:
         raise ValueError("Material and border curves must be closed")
-    parameters = curve.DivideByCount(samples, True)
-    if parameters is None or len(parameters) < 3:
-        raise ValueError("Could not sample a closed curve")
+    curve_points = _polyline_points(curve)
+    if curve_points is None:
+        parameters = curve.DivideByCount(samples, True)
+        if parameters is None or len(parameters) < 3:
+            raise ValueError("Could not sample a closed curve")
+        curve_points = [
+            curve.PointAt(parameter) for parameter in parameters
+        ]
     points = []
-    for parameter in parameters:
-        point = curve.PointAt(parameter)
+    for point in curve_points:
         if abs(point.Z) > 1e-6:
             raise ValueError("Material and border curves must lie on world XY")
         points.append(
             (point.X / units_per_mm, point.Y / units_per_mm)
         )
-    return tuple(points)
+    cleaned = []
+    for point in points:
+        if (
+            not cleaned
+            or abs(point[0] - cleaned[-1][0]) > 1e-9
+            or abs(point[1] - cleaned[-1][1]) > 1e-9
+        ):
+            cleaned.append(point)
+    if len(cleaned) > 1 and (
+        abs(cleaned[0][0] - cleaned[-1][0]) <= 1e-9
+        and abs(cleaned[0][1] - cleaned[-1][1]) <= 1e-9
+    ):
+        cleaned.pop()
+    if len(cleaned) < 3:
+        raise ValueError("Polygon needs at least three distinct points")
+    return tuple(cleaned)
 
 
 def _segments(curves, units_per_mm):

@@ -63,15 +63,38 @@ def _curves(value):
     return output
 
 
+def _polyline_points(curve):
+    try:
+        ok, polyline = curve.TryGetPolyline()
+    except Exception:
+        ok, polyline = False, None
+    if ok and polyline is not None and polyline.Count >= 3:
+        return list(polyline)
+    try:
+        polyline = curve.ToPolyline(
+            0.001,
+            math.radians(0.1),
+            0.0,
+            0.0,
+        )
+    except Exception:
+        polyline = None
+    if polyline is not None and polyline.Count >= 3:
+        return list(polyline)
+    return None
+
+
 def _polygon(curve, samples, units_per_mm):
     if not curve.IsClosed:
         raise ValueError("Material and border curves must be closed")
-    parameters = curve.DivideByCount(samples, True)
-    if parameters is None or len(parameters) < 3:
-        raise ValueError("Could not sample a closed curve")
+    points = _polyline_points(curve)
+    if points is None:
+        parameters = curve.DivideByCount(samples, True)
+        if parameters is None or len(parameters) < 3:
+            raise ValueError("Could not sample a closed curve")
+        points = [curve.PointAt(parameter) for parameter in parameters]
     clean = []
-    for parameter in parameters:
-        point = curve.PointAt(parameter)
+    for point in points:
         if abs(point.Z) > 1e-6:
             raise ValueError("Material and border curves must lie on world XY")
         clean.append((point.X / units_per_mm, point.Y / units_per_mm))
