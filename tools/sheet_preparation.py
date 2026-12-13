@@ -272,7 +272,6 @@ class PreparationSettings:
     sequence_start: int = 1
     show_grid: bool = True
     show_registration: bool = True
-    show_fold_ids: bool = True
     show_dimensions: bool = True
 
 
@@ -337,10 +336,7 @@ def sequence_labels(
 
 def fold_labels(
     records: list[FoldRecord],
-    show: bool,
 ) -> list[tuple[str, Point]]:
-    if not show:
-        return []
     return [(record.fold_id, record.midpoint) for record in records]
 
 
@@ -489,7 +485,7 @@ def build_plan(
 
     records = assign_fold_ids(master_m, master_v, settings.fold_prefix)
     if settings.sequence_mode == "id":
-        labels = fold_labels(records, settings.show_fold_ids)
+        labels = fold_labels(records)
         sequence = []
     else:
         labels = []

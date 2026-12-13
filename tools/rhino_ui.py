@@ -123,7 +123,6 @@ CATEGORY_MAP = {
             "Sequence Start",
             "Show Grid",
             "Show Registration",
-            "Show Fold IDs",
             "Show Dimensions",
             "Hole diameter mm",
             "Boundary inset mm",

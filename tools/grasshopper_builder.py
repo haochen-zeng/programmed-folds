@@ -1607,7 +1607,6 @@ prep_result = process_sheet_preparation(
     sequence_start,
     show_grid,
     show_registration,
-    show_fold_ids,
     show_dimensions,
 )
 sheet_outline = prep_result["sheet_outline"]
@@ -1762,11 +1761,8 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
     show_registration = _add_boolean(
         doc, 1760, 3000, "Show registration", "Show Registration", False
     )
-    show_fold_ids = _add_boolean(
-        doc, 1760, 3060, "Show fold IDs", "Show Fold IDs", True
-    )
     show_dimensions = _add_boolean(
-        doc, 1760, 3120, "Show dimensions", "Show Dimensions", True
+        doc, 1760, 3060, "Show dimensions", "Show Dimensions", True
     )
 
     inputs = [
@@ -1792,7 +1788,6 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
         ("sequence_start", GH_ParamAccess.item, "double"),
         ("show_grid", GH_ParamAccess.item, "bool"),
         ("show_registration", GH_ParamAccess.item, "bool"),
-        ("show_fold_ids", GH_ParamAccess.item, "bool"),
         ("show_dimensions", GH_ParamAccess.item, "bool"),
     ]
     outputs = [
@@ -1844,7 +1839,6 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
         sequence_start,
         show_grid,
         show_registration,
-        show_fold_ids,
         show_dimensions,
     ]
     for index, source_value in enumerate(sources):
@@ -1927,7 +1921,6 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
             fold_prefix,
             show_grid,
             show_registration,
-            show_fold_ids,
             show_dimensions,
             script,
             *output_params.values(),

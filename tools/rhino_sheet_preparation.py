@@ -181,7 +181,6 @@ def process_sheet_preparation(
     sequence_start,
     show_grid,
     show_registration,
-    show_fold_ids,
     show_dimensions,
 ):
     result = {
@@ -233,7 +232,6 @@ def process_sheet_preparation(
             sequence_start=int(round(_scalar(sequence_start))),
             show_grid=_boolean(show_grid, True),
             show_registration=_boolean(show_registration, True),
-            show_fold_ids=_boolean(show_fold_ids, True),
             show_dimensions=_boolean(show_dimensions, True),
         )
         master_m_segments = _curve_segments(master_m, units)

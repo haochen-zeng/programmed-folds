@@ -52,8 +52,7 @@ class FoldIdTests(unittest.TestCase):
 
     def test_fold_labels_can_be_suppressed(self):
         records = assign_fold_ids([((0, 0), (1, 0))], [], "F")
-        self.assertEqual(len(fold_labels(records, True)), 1)
-        self.assertEqual(fold_labels(records, False), [])
+        self.assertEqual(len(fold_labels(records)), 1)
 
     def test_sequence_off_and_fold(self):
         records = assign_fold_ids(
