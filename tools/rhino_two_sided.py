@@ -128,6 +128,30 @@ def _segments_to_curves(segments, units_per_mm):
     return output
 
 
+def _clip_curves_to_boundaries(curves, boundary_curves, tolerance=1e-6):
+    if not boundary_curves:
+        return curves
+    output = []
+    for curve in curves:
+        sample = curve.PointAtNormalizedLength(0.5)
+        selected = None
+        for boundary in boundary_curves:
+            try:
+                if boundary.Contains(
+                    sample, Rhino.Geometry.Plane.WorldXY, tolerance
+                ):
+                    selected = boundary
+                    break
+            except Exception:
+                continue
+        if selected is None:
+            continue
+        output.extend(
+            _clip_curves_to_boundary([curve], selected, tolerance)
+        )
+    return output
+
+
 def _clip_curves_to_boundary(curves, boundary_curve, tolerance=1e-6):
     if boundary_curve is None:
         return curves
@@ -178,7 +202,6 @@ def _translate_segments(segments, offset_x):
 def process_two_sided(
     material,
     borders,
-    inset_boundary,
     master_m,
     master_v,
     fabrication_m,
@@ -265,12 +288,6 @@ def process_two_sided(
         border_polygons = [
             _polygon(curve, 64, units) for curve in border_curves
         ]
-        inset_curves = _curves(inset_boundary)
-        inset_polygon = (
-            _polygon(inset_curves[0], 64, units)
-            if inset_curves
-            else None
-        )
         material_min_x = min(point[0] for point in material_polygon)
         material_max_x = max(point[0] for point in material_polygon)
         axis_x = (material_min_x + material_max_x) * 0.5
@@ -336,20 +353,8 @@ def process_two_sided(
             for mark in two_sided.registration
         ]
         front_valley = _translate_segments(two_sided.front_valley, pitch)
-        front_inset_curve = (
-            _polygons_to_curves(
-                [_translate_polygon(inset_polygon, pitch)], units
-            )[0]
-            if inset_polygon
-            else None
-        )
-        back_inset_curve = (
-            _polygons_to_curves(
-                [mirror_polygon(inset_polygon, axis_x, 2.0 * pitch)], units
-            )[0]
-            if inset_polygon
-            else None
-        )
+        front_border_curves = _polygons_to_curves(front_border, units)
+        back_border_curves = _polygons_to_curves(back_border, units)
         master_material = [material_polygon]
         mountain_material = [_translate_polygon(material_polygon, pitch)]
         valley_material = [
@@ -379,14 +384,14 @@ def process_two_sided(
                 (0.0, bed_height),
             )
         ]
-        def score_curves(segments, boundary_curve):
+        def score_curves(segments, boundary_curves):
             if stroke_width <= 0:
                 return _segments_to_curves(segments, units)
             curves = _polygons_to_curves(
                 stroke_segments(segments, stroke_width, stroke_style),
                 units,
             )
-            return _clip_curves_to_boundary(curves, boundary_curve)
+            return _clip_curves_to_boundaries(curves, boundary_curves)
 
         labels = [
             TextDot(
@@ -435,16 +440,16 @@ def process_two_sided(
                 "front_cut": _polygons_to_curves(front_cut, units),
                 "back_cut": _polygons_to_curves(back_cut, units),
                 "front_mountain": score_curves(
-                    mountain_score, front_inset_curve
+                    mountain_score, front_border_curves
                 ),
                 "back_valley": score_curves(
-                    back_valley, back_inset_curve
+                    back_valley, back_border_curves
                 ),
                 "front_valley": score_curves(
-                    front_valley, front_inset_curve
+                    front_valley, front_border_curves
                 ),
                 "back_mountain": score_curves(
-                    back_mountain, back_inset_curve
+                    back_mountain, back_border_curves
                 ),
                 "front_registration": _polygons_to_curves(
                     front_registration, units

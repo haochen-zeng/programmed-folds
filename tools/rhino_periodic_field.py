@@ -304,24 +304,8 @@ def process_field(
             _scalar(boundary_inset_mm) * _scalar(units_per_mm),
             tolerance_value,
         )
-        fabrication_m = _remove_boundary_coincident(
-            merge_collinear_segments(
-                _clip_segments_to_boundaries(
-                    master_m, inset, plane, tolerance_value
-                )
-            ),
-            inset,
-            tolerance_value,
-        )
-        fabrication_v = _remove_boundary_coincident(
-            merge_collinear_segments(
-                _clip_segments_to_boundaries(
-                    master_v, inset, plane, tolerance_value
-                )
-            ),
-            inset,
-            tolerance_value,
-        )
+        fabrication_m = list(master_m)
+        fabrication_v = list(master_v)
 
         centers = unique_intersection_centers(
             fabrication_m + fabrication_v, tolerance=tolerance_value

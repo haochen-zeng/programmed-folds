@@ -154,7 +154,7 @@ def _clip_curves_to_boundary(curves, boundary, tolerance=1e-6):
 def process_score_strokes(
     fabrication_m,
     fabrication_v,
-    inset_boundary,
+    score_boundary,
     stroke_width_mm,
     stroke_end,
     units_per_mm,
@@ -189,10 +189,10 @@ def process_score_strokes(
         m_curves = _polygon_curves(m_polygons, units)
         v_curves = _polygon_curves(v_polygons, units)
         result["fabrication_m_stroke"] = _clip_curves_to_boundary(
-            m_curves, inset_boundary, 1e-6
+            m_curves, score_boundary, 1e-6
         )
         result["fabrication_v_stroke"] = _clip_curves_to_boundary(
-            v_curves, inset_boundary, 1e-6
+            v_curves, score_boundary, 1e-6
         )
         result["report"] = (
             f"Score stroke: {width:.2f} mm / {end_style}; "

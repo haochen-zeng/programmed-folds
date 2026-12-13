@@ -104,8 +104,8 @@ def run_preparation_acceptance(
                 "REGISTRATION Points": 0,
                 "FOLD IDs": 58,
                 "SEQUENCE Labels": 0,
-                "FABRICATION M": 236,
-                "FABRICATION V": 116,
+                "FABRICATION M": 246,
+                "FABRICATION V": 121,
             },
         )
         stroke_end = str(
