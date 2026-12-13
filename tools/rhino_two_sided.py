@@ -4,6 +4,7 @@ import Rhino
 from Rhino.Geometry import Point3d, PolylineCurve, TextDot
 
 try:
+    from tools.stroke import stroke_segments
     from tools.two_sided import build_two_sided, mirror_polygon
 except ImportError:
     pass
@@ -154,6 +155,8 @@ def process_two_sided(
     bed_width_mm,
     bed_height_mm,
     units_per_mm,
+    stroke_width_mm=0.2,
+    stroke_end=0,
 ):
     result = {
         "master_bed": [],
@@ -184,6 +187,14 @@ def process_two_sided(
         units = _scalar(units_per_mm)
         if units <= 0:
             raise ValueError("Model units per mm must be positive")
+        stroke_width = _scalar(stroke_width_mm)
+        if stroke_width < 0:
+            raise ValueError("Score stroke width must not be negative")
+        stroke_index = int(round(_scalar(stroke_end)))
+        stroke_styles = {0: "square", 1: "round"}
+        if stroke_index not in stroke_styles:
+            raise ValueError("Score stroke end must be 0 (square) or 1 (round)")
+        stroke_style = stroke_styles[stroke_index]
         bed_width = _scalar(bed_width_mm)
         bed_height = _scalar(bed_height_mm)
         gap = _scalar(view_gap)
@@ -290,6 +301,14 @@ def process_two_sided(
                 (0.0, bed_height),
             )
         ]
+        def score_curves(segments):
+            if stroke_width <= 0:
+                return _segments_to_curves(segments, units)
+            return _polygons_to_curves(
+                stroke_segments(segments, stroke_width, stroke_style),
+                units,
+            )
+
         labels = [
             TextDot(
                 "MASTER",
@@ -336,12 +355,10 @@ def process_two_sided(
                 ),
                 "front_cut": _polygons_to_curves(front_cut, units),
                 "back_cut": _polygons_to_curves(back_cut, units),
-                "front_mountain": _segments_to_curves(
-                    mountain_score, units
-                ),
-                "back_valley": _segments_to_curves(back_valley, units),
-                "front_valley": _segments_to_curves(front_valley, units),
-                "back_mountain": _segments_to_curves(back_mountain, units),
+                "front_mountain": score_curves(mountain_score),
+                "back_valley": score_curves(back_valley),
+                "front_valley": score_curves(front_valley),
+                "back_mountain": score_curves(back_mountain),
                 "front_registration": _polygons_to_curves(
                     front_registration, units
                 ),
@@ -357,7 +374,12 @@ def process_two_sided(
                     valley_material, units
                 ),
                 "labels": labels,
-                "report": two_sided.report,
+                "report": two_sided.report
+                + (
+                    f"\nScore stroke: {stroke_width:.2f} mm / {stroke_style}"
+                    if stroke_width > 0
+                    else "\nScore stroke: off"
+                ),
                 "error": two_sided.error,
             }
         )

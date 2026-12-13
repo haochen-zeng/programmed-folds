@@ -105,6 +105,8 @@ CATEGORY_MAP = {
             "REG Mark Size mm",
             "REG Waste Margin mm",
             "BACK View Gap mm",
+            "Score Stroke mm",
+            "Score Stroke End",
         ]
     ),
     "Sheet & Marking": set(

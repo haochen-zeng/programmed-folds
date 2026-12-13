@@ -85,6 +85,7 @@ def run_preparation_acceptance(
             "Registration Size mm": 10,
             "Registration Inset mm": 15,
             "Sequence Start": 1,
+            "Score Stroke mm": 0.2,
         }
         for nickname, expected in defaults.items():
             actual = _slider(_find_by_nickname(doc, nickname))
@@ -103,9 +104,26 @@ def run_preparation_acceptance(
                 "REGISTRATION Points": 0,
                 "FOLD IDs": 58,
                 "SEQUENCE Labels": 0,
+                "FABRICATION M": 236,
+                "FABRICATION V": 116,
             },
         )
+        stroke_end = str(
+            _find_by_nickname(
+                doc, "Score Stroke End"
+            ).FirstSelectedItem.Name
+        )
+        if stroke_end != "Square":
+            raise AssertionError(
+                f"Default score stroke end is {stroke_end}"
+            )
         report_text = _string_value(doc, "PREP Report")
+        two_sided_text = _string_value(doc, "TWO-SIDED Report")
+        if "Score stroke: 0.20 mm / square" not in two_sided_text:
+            raise AssertionError(
+                "Two-sided report missing score stroke defaults\n"
+                + two_sided_text
+            )
         for expected in (
             "Fold IDs: 58 (40 M, 18 V)",
             "Registration: three-point / corner-l",

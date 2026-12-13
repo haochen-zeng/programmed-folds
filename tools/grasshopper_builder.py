@@ -868,6 +868,36 @@ def _selected_number(doc, x, y, name, nickname, values, selector):
     return tree, branch
 
 
+def _embedded_score_stroke_source():
+    project_dir = Path(__file__).resolve().parent
+    pure_source = (project_dir / "stroke.py").read_text(encoding="utf-8")
+    rhino_source = (project_dir / "rhino_stroke.py").read_text(
+        encoding="utf-8"
+    )
+    pure_source = re.sub(
+        r"^from __future__ import .*$", "", pure_source, flags=re.MULTILINE
+    )
+    rhino_source = re.sub(
+        r"^from __future__ import .*$", "", rhino_source, flags=re.MULTILINE
+    )
+    driver = """
+
+stroke_result = process_score_strokes(
+    fabrication_m,
+    fabrication_v,
+    stroke_width_mm,
+    stroke_end,
+    units_per_mm,
+    tolerance,
+)
+fabrication_m_stroke = stroke_result["fabrication_m_stroke"]
+fabrication_v_stroke = stroke_result["fabrication_v_stroke"]
+report = stroke_result["report"]
+error = stroke_result["error"]
+"""
+    return pure_source + "\n\n" + rhino_source + driver
+
+
 def _build_unit_field_layout(
     doc,
     selector,
@@ -966,6 +996,25 @@ def _build_unit_field_layout(
         "units/mm",
         model_units_per_mm,
     )
+    stroke_width = _add_slider(
+        doc,
+        3000,
+        40,
+        "Score stroke width mm",
+        "Score Stroke mm",
+        0.2,
+        0.0,
+        5.0,
+        2,
+    )
+    stroke_end = _add_named_value_list(
+        doc,
+        3000,
+        120,
+        "Score stroke end",
+        "Score Stroke End",
+        [("Square", "0"), ("Round", "1")],
+    )
     intersection_objects.extend(
         [hole_diameter, boundary_inset, tolerance, units]
     )
@@ -1032,8 +1081,8 @@ def _build_unit_field_layout(
         ("master_v", "MASTER Valley", "MASTER V", "curve"),
         ("simulation_m", "SIMULATION Mountain", "SIMULATION M", "curve"),
         ("simulation_v", "SIMULATION Valley", "SIMULATION V", "curve"),
-        ("fabrication_m", "FABRICATION Mountain", "FABRICATION M", "curve"),
-        ("fabrication_v", "FABRICATION Valley", "FABRICATION V", "curve"),
+        ("fabrication_m", "FABRICATION Mountain Centerline", "FABRICATION M Centerline", "curve"),
+        ("fabrication_v", "FABRICATION Valley Centerline", "FABRICATION V Centerline", "curve"),
         ("trim_circles", "TRIM Circumferences", "TRIM Circles", "curve"),
         ("inset_boundary", "FABRICATION Inset Boundary", "INSET Boundary", "curve"),
     ]
@@ -1045,6 +1094,87 @@ def _build_unit_field_layout(
         output_param.AddSource(output_lookup[key])
         output_params[key] = output_param
         all_objects.append(output_param)
+
+    stroke_inputs = [
+        ("fabrication_m", GH_ParamAccess.list, "Curve"),
+        ("fabrication_v", GH_ParamAccess.list, "Curve"),
+        ("stroke_width_mm", GH_ParamAccess.item, "double"),
+        ("stroke_end", GH_ParamAccess.item, "double"),
+        ("units_per_mm", GH_ParamAccess.item, "double"),
+        ("tolerance", GH_ParamAccess.item, "double"),
+    ]
+    stroke_outputs = [
+        "fabrication_m_stroke",
+        "fabrication_v_stroke",
+        "report",
+        "error",
+    ]
+    stroke_script = _add_python_component(
+        doc,
+        3000,
+        200,
+        "Score Strokes",
+        _embedded_score_stroke_source(),
+        stroke_inputs,
+        stroke_outputs,
+    )
+    stroke_sources = [
+        output_params["fabrication_m"],
+        output_params["fabrication_v"],
+        stroke_width,
+        stroke_end,
+        units,
+        tolerance,
+    ]
+    for index, source_value in enumerate(stroke_sources):
+        _connect(stroke_script, index, source_value)
+    stroke_lookup = {
+        parameter.Name: parameter
+        for parameter in stroke_script.Params.Output
+    }
+    stroke_output_params = {}
+    for key, name, nickname in [
+        (
+            "fabrication_m_stroke",
+            "FABRICATION Mountain",
+            "FABRICATION M",
+        ),
+        (
+            "fabrication_v_stroke",
+            "FABRICATION Valley",
+            "FABRICATION V",
+        ),
+    ]:
+        output_param = _add_param(
+            doc,
+            Grasshopper.Kernel.Parameters.Param_Curve(),
+            3200,
+            200 + len(stroke_output_params) * 70,
+            name,
+            nickname,
+        )
+        output_param.AddSource(stroke_lookup[key])
+        stroke_output_params[key] = output_param
+        all_objects.append(output_param)
+    stroke_report = _add_param(
+        doc,
+        Grasshopper.Kernel.Parameters.Param_String(),
+        3200,
+        340,
+        "STROKE Report",
+        "STROKE Report",
+    )
+    stroke_report.AddSource(stroke_lookup["report"])
+    stroke_error = _add_param(
+        doc,
+        Grasshopper.Kernel.Parameters.Param_String(),
+        3200,
+        410,
+        "STROKE Error",
+        "STROKE Error",
+    )
+    stroke_error.AddSource(stroke_lookup["error"])
+    all_objects.extend([stroke_script, stroke_report, stroke_error])
 
     error_param = Grasshopper.Kernel.Parameters.Param_String()
     error_param = _add_param(
@@ -1061,6 +1191,10 @@ def _build_unit_field_layout(
     fabrication_objects = [
         output_params["fabrication_m"],
         output_params["fabrication_v"],
+        *stroke_output_params.values(),
+        stroke_script,
+        stroke_report,
+        stroke_error,
     ]
     master_objects = [output_params["master_m"], output_params["master_v"]]
 
@@ -1106,6 +1240,9 @@ def _build_unit_field_layout(
         "holeDiameter": hole_diameter,
         "boundaryInset": boundary_inset,
         "tolerance": tolerance,
+        "strokeWidth": stroke_width,
+        "strokeEnd": stroke_end,
+        "fabricationStroke": stroke_output_params,
     }
 
 
@@ -2270,6 +2407,8 @@ two_result = process_two_sided(
     bed_width_mm,
     bed_height_mm,
     units_per_mm,
+    stroke_width_mm,
+    stroke_end,
 )
 master_bed = two_result["master_bed"]
 master_material = two_result["master_material"]
@@ -2305,6 +2444,8 @@ def _build_two_sided_group(
     master_v,
     fabrication_m,
     fabrication_v,
+    stroke_width,
+    stroke_end,
     model_units_per_mm,
 ):
     objects = []
@@ -2374,6 +2515,8 @@ def _build_two_sided_group(
             ("bed_width_mm", GH_ParamAccess.item, "double"),
             ("bed_height_mm", GH_ParamAccess.item, "double"),
             ("units_per_mm", GH_ParamAccess.item, "double"),
+            ("stroke_width_mm", GH_ParamAccess.item, "double"),
+            ("stroke_end", GH_ParamAccess.item, "double"),
         ],
         [
             "master_bed",
@@ -2415,6 +2558,8 @@ def _build_two_sided_group(
             bed_width,
             bed_height,
             units,
+            stroke_width,
+            stroke_end,
         ]
     ):
         _connect(component, index, source_value)
@@ -2586,6 +2731,8 @@ def _build_definition_impl(
         layout["master"][1],
         layout["fabrication"][0],
         layout["fabrication"][1],
+        layout["strokeWidth"],
+        layout["strokeEnd"],
         model_units_per_mm,
     )
     all_objects.extend(two_sided["objects"])

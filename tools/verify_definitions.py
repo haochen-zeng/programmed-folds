@@ -313,10 +313,12 @@ def _verify_definition_impl(
     }
     fabrication = {
         "M": _measure(
-            _find_by_nickname(doc, "FABRICATION M"), model_units_per_mm
+            _find_by_nickname(doc, "FABRICATION M Centerline"),
+            model_units_per_mm,
         ),
         "V": _measure(
-            _find_by_nickname(doc, "FABRICATION V"), model_units_per_mm
+            _find_by_nickname(doc, "FABRICATION V Centerline"),
+            model_units_per_mm,
         ),
     }
     region_boundary = _measure(
