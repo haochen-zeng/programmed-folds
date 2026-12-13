@@ -44,6 +44,12 @@ def run_preparation_acceptance(
 ) -> dict:
     report = verify_definition(path, model_units_per_mm)
     doc = report["_doc"]
+    mismatches = report.get("layout_mismatches", [])
+    if mismatches:
+        raise AssertionError(
+            "Canonical layout drifted from the captured pivots: "
+            + repr(mismatches[:5])
+        )
 
     import Grasshopper
 
@@ -56,6 +62,13 @@ def run_preparation_acceptance(
             raise AssertionError(
                 "Default preparation error: " + preparation["error"]
             )
+        material_report = report["material_profiles"]["report"]
+        for forbidden in ("Note:", "Not universal", "experimental"):
+            if forbidden.lower() in material_report.lower():
+                raise AssertionError(
+                    "Material profile notes must not be present: "
+                    + material_report
+                )
         two_sided = report["two_sided"]
         if two_sided["error"]:
             raise AssertionError(
@@ -213,6 +226,7 @@ def run_preparation_acceptance(
             "noneRegistrationReport": none_text,
             "noneRegistrationCount": none_registration_count,
             "noneCutCount": none_cut_count,
+            "layoutMismatches": mismatches,
         },
         "twoSided": two_sided,
         "verification": {

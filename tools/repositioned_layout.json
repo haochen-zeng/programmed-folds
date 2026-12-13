@@ -361,7 +361,7 @@
       "y": 1104.0
     },
     {
-      "nick": "Level 1 reports",
+      "nick": "Geometry reports",
       "type": "GH_Panel",
       "x": 2087.79,
       "y": 61.62
@@ -1691,12 +1691,6 @@
       "type": "Param_String",
       "x": 2265.25,
       "y": 2064.09
-    },
-    {
-      "nick": "MATERIAL PROFILE NOTE",
-      "type": "GH_Panel",
-      "x": 1856.8,
-      "y": 1770.7
     },
     {
       "nick": "USER SETTINGS",

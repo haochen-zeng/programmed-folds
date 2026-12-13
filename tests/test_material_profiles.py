@@ -60,11 +60,18 @@ class MaterialProfileTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "between 0 and 100"):
             parse_profiles(json.dumps(raw))
 
-    def test_report_lists_all_materials(self):
+    def test_report_lists_all_materials_without_notes(self):
         report = format_report(self.data, select_profile(self.data, 0))
         for label in ("Brass", "Tin", "Copper", "Mild steel", "Aluminium"):
             self.assertIn(label, report)
-        self.assertIn("Not universal", report)
+        self.assertNotIn("Note:", report)
+        self.assertNotIn("Not universal", report)
+        self.assertNotIn("experimental", report.lower())
+
+    def test_profile_data_has_no_note_field(self):
+        raw = json.loads(DEFAULT_PROFILE_JSON)
+        self.assertNotIn("note", raw)
+        self.assertNotIn("note", self.data)
 
     def test_profile_order_is_material_selector_order(self):
         self.assertEqual(

@@ -513,7 +513,7 @@ def _build_library_group(doc, records, units, objects):
         "A. PATTERN LIBRARY",
         "Yoshimura | Waterbomb | Miura | Kresling\n"
         "80 source units normalised to 64 mm.\n"
-        "Red unit markers are retained for Level 3.",
+        "Red unit markers show the source unit orientation.",
     )
     objects.extend([mountain, valley, boundary, unit_m, unit_v, title])
     return mountain, valley, boundary, unit_m, unit_v
@@ -744,7 +744,7 @@ def _build_reports(doc, rotate_components, boundary_branch, units, objects):
         doc,
         1010,
         700,
-        "Level 1 reports",
+        "Geometry reports",
         "Counts and marking lengths update with pattern selection.\n"
         "Dimensions default to 64 x 64 mm.",
     )
@@ -2055,26 +2055,12 @@ def _build_material_profiles_group(doc, model_units_per_mm):
         parameter = _add_param(doc, cls(), x, y, name, nickname)
         parameter.AddSource(lookup[key])
         output_params[key] = parameter
-    note = _add_static_panel(
-        doc,
-        2280,
-        3880,
-        "MATERIAL PROFILE NOTE",
-        "Experimental Epilog Fusion Maker CO2 settings, approximately 0.2 mm sheet.\n"
-        "Brass: 25% speed, 100% power, 1% frequency, 5 passes.\n"
-        "Tin: 5% speed, 100% power, 1% frequency, 10 passes.\n"
-        "Copper: 25% speed, 100% power, 1% frequency, 10 passes.\n"
-        "Mild steel and aluminium: NOT TESTED; machine settings undefined.\n"
-        "These are records, not universal material recommendations.\n"
-        "Laser settings are independent of geometric validation thresholds.",
-    )
     objects.extend(
         [
             material,
             profile_data,
             component,
             *output_params.values(),
-            note,
         ]
     )
     return {"objects": objects, "previews": [], "report": output_params["material_report"], "error": output_params["material_error"]}

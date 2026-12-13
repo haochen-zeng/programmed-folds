@@ -12,16 +12,10 @@ PROFILE_LABELS = {
     "aluminium": "Aluminium",
 }
 TESTED_THICKNESS_MM = 0.2
-EXPERIMENT_NOTE = (
-    "Experimental Epilog Fusion Maker CO2 laser settings, approximately "
-    "0.2 mm sheet. Not universal; machine, optics, assist gas and thickness "
-    "can change results."
-)
 
 DEFAULT_PROFILES = {
     "schema": 1,
     "thickness_mm": TESTED_THICKNESS_MM,
-    "note": EXPERIMENT_NOTE,
     "profiles": {
         "brass": {
             "tested": True,
@@ -150,7 +144,6 @@ def parse_profiles(text: str) -> dict:
     return {
         "schema": raw.get("schema", 1),
         "thickness_mm": raw.get("thickness_mm"),
-        "note": str(raw.get("note", EXPERIMENT_NOTE)),
         "profiles": parsed,
     }
 
@@ -179,8 +172,6 @@ def format_report(data: dict, selected: MaterialProfile) -> str:
         "MATERIAL PROFILES",
         f"Selected: {format_profile(selected)}",
         f"Thickness basis: {TESTED_THICKNESS_MM:g} mm",
-        f"Recorded settings are experimental and not universal.",
-        f"Note: {data['note']}",
         "ALL PROFILES",
     ]
     for key in PROFILE_ORDER:

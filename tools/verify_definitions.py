@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import math
+from collections import defaultdict
 from pathlib import Path
 
+from tools.layout_profile import load_entries
 from tools.session_safety import validate_session_paths
 
 EXPECTED_GROUPS = [
@@ -76,6 +78,44 @@ REQUIRED_REPORT_KEYS = frozenset(
 )
 
 
+def layout_mismatches(doc, tolerance: float = 0.05) -> list[dict]:
+    entries = load_entries()
+    if not entries:
+        return []
+    positions = defaultdict(list)
+    for entry in entries:
+        positions[(entry["nick"], entry["type"])].append(
+            (entry["x"], entry["y"])
+        )
+    seen = defaultdict(int)
+    mismatches = []
+    for obj in doc.Objects:
+        type_name = obj.GetType().Name
+        if type_name == "GH_Group":
+            continue
+        key = (getattr(obj, "NickName", ""), type_name)
+        index = seen[key]
+        seen[key] += 1
+        candidates = positions.get(key)
+        if not candidates or index >= len(candidates):
+            continue
+        expected_x, expected_y = candidates[index]
+        pivot = obj.Attributes.Pivot
+        if (
+            abs(pivot.X - expected_x) > tolerance
+            or abs(pivot.Y - expected_y) > tolerance
+        ):
+            mismatches.append(
+                {
+                    "nick": key[0],
+                    "type": type_name,
+                    "expected": [expected_x, expected_y],
+                    "actual": [round(pivot.X, 2), round(pivot.Y, 2)],
+                }
+            )
+    return mismatches
+
+
 def selector_contract(expressions: list[str], selected_name: str) -> list[str]:
     if expressions != SELECTOR_EXPRESSIONS:
         raise AssertionError(
@@ -126,8 +166,16 @@ def validate_report(report: dict) -> None:
     remaining = FORBIDDEN_NICKNAMES.intersection(report["nicknames"])
     if remaining:
         raise AssertionError(
-            "Section-era objects must not be present: "
+            "Removed legacy objects must not be present: "
             + ", ".join(sorted(remaining))
+        )
+    level_names = sorted(
+        name for name in report["nicknames"] if "level" in name.lower()
+    )
+    if level_names:
+        raise AssertionError(
+            "Numbered-stage objects must not be present: "
+            + ", ".join(level_names)
         )
     for key in (
         "simulation",
@@ -540,6 +588,7 @@ def _verify_definition_impl(
         "selector_values": selector_values,
         "sequence_options": sequence_options,
         "registration_options": registration_options,
+        "layout_mismatches": layout_mismatches(doc),
         "simulation": simulation,
         "fabrication": fabrication,
         "distribution": distribution,
