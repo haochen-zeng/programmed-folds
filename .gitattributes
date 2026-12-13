@@ -2,3 +2,4 @@
 *.3dm binary
 *.png binary
 *.ico binary
+*.sh text eol=lf
