@@ -441,7 +441,7 @@ def build_form():
     form = forms.Form()
     form.Title = "Programmed Folds"
     form.ClientSize = drawing.Size(880, 880)
-    form.Padding = drawing.Padding(10)
+    form.Padding = drawing.Padding(10, 10, 10, 20)
     try:
         if Rhino.UI.RhinoEtoApp.MainWindow is not None:
             form.Owner = Rhino.UI.RhinoEtoApp.MainWindow
@@ -709,7 +709,7 @@ def build_form():
 
     bake_group.MinimumSize = drawing.Size(0, 220)
     bottom.MinimumSize = drawing.Size(0, 350)
-    form.MinimumSize = drawing.Size(760, 640)
+    form.MinimumSize = drawing.Size(760, 680)
 
     resizing = [False]
 
