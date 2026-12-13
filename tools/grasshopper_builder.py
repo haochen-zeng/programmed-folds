@@ -2285,8 +2285,23 @@ def _rewire_param(param, source):
 
 def _embedded_multi_border_source():
     project_dir = Path(__file__).resolve().parent
+    pure_source = (project_dir / "periodic_field.py").read_text(
+        encoding="utf-8"
+    )
+    periodic_source = (project_dir / "rhino_periodic_field.py").read_text(
+        encoding="utf-8"
+    )
     rhino_source = (project_dir / "rhino_multi_border_field.py").read_text(
         encoding="utf-8"
+    )
+    pure_source = re.sub(
+        r"^from __future__ import .*$", "", pure_source, flags=re.MULTILINE
+    )
+    periodic_source = re.sub(
+        r"^from __future__ import .*$",
+        "",
+        periodic_source,
+        flags=re.MULTILINE,
     )
     rhino_source = re.sub(
         r"^from __future__ import .*$", "", rhino_source, flags=re.MULTILINE
@@ -2319,7 +2334,7 @@ inset_boundary = field_result["inset_boundary"]
 report = field_result["report"]
 error = field_result["error"]
 """
-    return rhino_source + driver
+    return pure_source + "\n\n" + periodic_source + "\n\n" + rhino_source + driver
 
 
 def _build_multi_border_field_group(doc, layout, selected_units, placed_borders):

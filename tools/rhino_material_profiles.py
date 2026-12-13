@@ -1,10 +1,14 @@
 from __future__ import annotations
 
-from tools.material_profiles import (
-    format_report,
-    parse_profiles,
-    select_profile,
-)
+try:
+    from tools.material_profiles import (
+        format_report,
+        parse_profiles,
+        select_profile,
+    )
+except ImportError:
+    # Embedded in a Grasshopper script after the pure profile module.
+    pass
 
 
 def _scalar(value, default=None):
