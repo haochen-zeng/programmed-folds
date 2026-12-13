@@ -575,7 +575,6 @@ def build_form():
     status = forms.TextArea()
     status.ReadOnly = True
     status.Height = 56
-    status.MinimumSize = drawing.Size(0, 56)
     status.Text = (
         "Loaded " + CANONICAL + "\n"
         "Press Apply and Solve before baking."
