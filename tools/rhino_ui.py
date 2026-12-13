@@ -119,7 +119,7 @@ CATEGORY_MAP = {
             "Registration Size mm",
             "Registration Inset mm",
             "Fold Prefix",
-            "Sequence Mode",
+            "Label Mode",
             "Sequence Start",
             "Show Grid",
             "Show Registration",

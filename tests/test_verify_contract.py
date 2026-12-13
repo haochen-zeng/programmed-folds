@@ -22,7 +22,7 @@ class VerificationContractTests(unittest.TestCase):
             "nicknames": ["Pattern", "Registration Style"],
             "selector_names": ["Yoshimura", "Waterbomb", "Miura", "Kresling"],
             "selector_values": ["{0}", "{1}", "{2}", "{3}"],
-            "sequence_options": ["Off", "Fold order"],
+            "sequence_options": ["Fold ID", "Sequence"],
             "registration_options": ["Corner L", "Cross", "Circle"],
             "simulation": {},
             "fabrication": {},
@@ -92,10 +92,10 @@ class VerificationContractTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "Section Mode"):
             validate_report(report)
 
-    def test_sequence_options_must_be_off_or_fold(self):
+    def test_label_options_must_be_fold_id_or_sequence(self):
         report = self.valid_report()
-        report["sequence_options"] = ["Off", "Section order", "Fold order"]
-        with self.assertRaisesRegex(AssertionError, "Sequence options"):
+        report["sequence_options"] = ["Off", "Fold order"]
+        with self.assertRaisesRegex(AssertionError, "Label options"):
             validate_report(report)
 
     def test_preparation_report_must_not_contain_sections(self):

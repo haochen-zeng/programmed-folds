@@ -46,7 +46,7 @@ FORBIDDEN_NICKNAMES = {
 
 SELECTOR_EXPRESSIONS = ["0", "1", "2", "3"]
 DEFAULT_PATTERN = "Yoshimura"
-SEQUENCE_OPTIONS = ["Off", "Fold order"]
+LABEL_OPTIONS = ["Fold ID", "Sequence"]
 REGISTRATION_OPTIONS = ["Corner L", "Cross", "Circle"]
 
 REQUIRED_REPORT_KEYS = frozenset(
@@ -107,9 +107,9 @@ def validate_report(report: dict) -> None:
         raise AssertionError("Selector names do not match the library contract")
     if report["selector_values"] != ["{0}", "{1}", "{2}", "{3}"]:
         raise AssertionError("Selector values do not match the branch contract")
-    if report["sequence_options"] != SEQUENCE_OPTIONS:
+    if report["sequence_options"] != LABEL_OPTIONS:
         raise AssertionError(
-            f"Sequence options must be {SEQUENCE_OPTIONS}, "
+            f"Label options must be {LABEL_OPTIONS}, "
             f"got {report['sequence_options']}"
         )
     if report["registration_options"] != REGISTRATION_OPTIONS:
@@ -286,7 +286,7 @@ def _verify_definition_impl(
         raise AssertionError("Pattern selector has no saved default item")
     selector_values = selector_contract(expressions, str(selected_item.Name))
 
-    sequence_source = _find_by_nickname(doc, "Sequence Mode")
+    sequence_source = _find_by_nickname(doc, "Label Mode")
     registration_source = _find_by_nickname(doc, "Registration Style")
     sequence_options = [str(item.Name) for item in sequence_source.ListItems]
     registration_options = [
@@ -462,9 +462,9 @@ def _verify_definition_impl(
                 doc, "Registration Style"
             ).FirstSelectedItem.Name
         ),
-        "sequenceMode": str(
+        "labelMode": str(
             _find_by_nickname(
-                doc, "Sequence Mode"
+                doc, "Label Mode"
             ).FirstSelectedItem.Name
         ),
     }

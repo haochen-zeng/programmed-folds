@@ -127,6 +127,7 @@ def run_preparation_acceptance(
         for expected in (
             "Fold IDs: 58 (40 M, 18 V)",
             "Registration: three-point / corner-l",
+            "Label mode: id",
         ):
             if expected not in report_text:
                 raise AssertionError(
@@ -155,14 +156,22 @@ def run_preparation_acceptance(
         _select(registration_style, 0)
         _solve(doc)
 
-        sequence_mode = _find_by_nickname(doc, "Sequence Mode")
+        sequence_mode = _find_by_nickname(doc, "Label Mode")
         _select(sequence_mode, 1)
         _solve(doc)
         sequence_count = _count_items(
             _find_by_nickname(doc, "SEQUENCE Labels")
         )
+        fold_id_count = _count_items(
+            _find_by_nickname(doc, "FOLD IDs")
+        )
         if sequence_count <= 0:
-            raise AssertionError("Fold-order sequence produced no labels")
+            raise AssertionError("Sequence mode produced no labels")
+        if fold_id_count != 0:
+            raise AssertionError(
+                "Sequence mode must hide fold IDs, got "
+                f"{fold_id_count}"
+            )
         _select(sequence_mode, 0)
         _solve(doc)
 

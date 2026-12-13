@@ -18,7 +18,7 @@ REGISTRATION_SETS = {
     1: "four-corner",
     2: "edge-midpoints",
 }
-SEQUENCE_MODES = {0: "off", 1: "fold"}
+SEQUENCE_MODES = {0: "id", 1: "sequence"}
 
 
 def _flatten(value):
@@ -213,7 +213,9 @@ def process_sheet_preparation(
         if set_index not in REGISTRATION_SETS:
             raise ValueError("Unknown registration set")
         if sequence_index not in SEQUENCE_MODES:
-            raise ValueError("Sequence mode must be 0 (off) or 1 (fold)")
+            raise ValueError(
+                "Label mode must be 0 (Fold ID) or 1 (Sequence)"
+            )
         settings = PreparationSettings(
             sheet_width_mm=_scalar(sheet_width_mm),
             sheet_height_mm=_scalar(sheet_height_mm),

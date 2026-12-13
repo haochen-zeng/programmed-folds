@@ -268,7 +268,7 @@ class PreparationSettings:
     registration_inset_mm: float = 15.0
     registration_set: str = "three-point"
     fold_prefix: str = "F"
-    sequence_mode: str = "off"
+    sequence_mode: str = "id"
     sequence_start: int = 1
     show_grid: bool = True
     show_registration: bool = True
@@ -454,7 +454,7 @@ def preparation_report(
             f"{settings.registration_style}; "
             f"size {settings.registration_size_mm:.1f} mm"
         ),
-        f"Sequence mode: {settings.sequence_mode}",
+        f"Label mode: {settings.sequence_mode}",
         f"Fold IDs: {len(records)} ({mountain} M, {valley} V)",
     ]
     if warnings:
@@ -532,8 +532,8 @@ def build_plan(
         raise ValueError(
             f"Unknown registration set: {settings.registration_set}"
         )
-    if settings.sequence_mode not in {"off", "fold"}:
-        raise ValueError(f"Unknown sequence mode: {settings.sequence_mode}")
+    if settings.sequence_mode not in {"id", "sequence"}:
+        raise ValueError(f"Unknown label mode: {settings.sequence_mode}")
 
     sheet = sheet_rect(
         settings.sheet_width_mm,
@@ -575,14 +575,18 @@ def build_plan(
         )
 
     records = assign_fold_ids(master_m, master_v, settings.fold_prefix)
-    labels = fold_labels(records, settings.show_fold_ids)
-    sequence = sequence_labels(
-        records,
-        settings.sequence_mode,
-        settings.sequence_start,
-        avoid_points=[record.midpoint for record in records],
-        bounds=sheet,
-    )
+    if settings.sequence_mode == "id":
+        labels = fold_labels(records, settings.show_fold_ids)
+        sequence = []
+    else:
+        labels = []
+        sequence = sequence_labels(
+            records,
+            "fold",
+            settings.sequence_start,
+            avoid_points=[],
+            bounds=sheet,
+        )
 
     warnings: list[str] = []
     if not master_m and not master_v:
