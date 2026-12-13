@@ -578,7 +578,7 @@ def build_form():
 
     status = forms.TextArea()
     status.ReadOnly = True
-    status.Height = 56
+    status.Height = 64
     status.Text = (
         "Loaded " + CANONICAL + "\n"
         "Press Apply and Solve before baking."
@@ -698,13 +698,43 @@ def build_form():
     header.Spacing = drawing.Size(10, 4)
     header.AddRow(brand, title_layout)
 
+    path_label = _make_label(CANONICAL, drawing.Colors.Gray)
     root = forms.DynamicLayout()
     root.Spacing = drawing.Size(8, 8)
     root.AddRow(header)
-    root.AddRow(_make_label(CANONICAL, drawing.Colors.Gray))
+    root.AddRow(path_label)
     root.AddRow(tabs)
     root.AddRow(bottom)
     form.Content = root
+
+    bake_group.MinimumSize = drawing.Size(0, 220)
+    bottom.MinimumSize = drawing.Size(0, 350)
+    form.MinimumSize = drawing.Size(760, 640)
+
+    resizing = [False]
+
+    def resize_tabs(sender=None, event=None):
+        if resizing[0]:
+            return
+        resizing[0] = True
+        try:
+            client_height = form.ClientSize.Height
+            fixed_height = (
+                header.Height
+                + path_label.Height
+                + bottom.Height
+                + root.Spacing.Height * 3
+                + form.Padding.Top
+                + form.Padding.Bottom
+            )
+            tabs.Height = max(160, client_height - fixed_height)
+        except Exception:
+            pass
+        finally:
+            resizing[0] = False
+
+    form.Shown += resize_tabs
+    form.SizeChanged += resize_tabs
     return form
 
 
