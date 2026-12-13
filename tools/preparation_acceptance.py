@@ -149,6 +149,44 @@ def run_preparation_acceptance(
                     f"{nickname} is not in the 2x2 layout: {actual}"
                 )
 
+        from System import Decimal
+
+        two_width = _find_by_nickname(doc, "TWO Bed Width mm")
+        two_height = _find_by_nickname(doc, "TWO Bed Height mm")
+        view_gap = _find_by_nickname(doc, "BACK View Gap mm")
+        original_bed = (
+            two_width.Slider.Value,
+            two_height.Slider.Value,
+            view_gap.Slider.Value,
+        )
+        two_width.Slider.Value = Decimal.Parse("700")
+        two_height.Slider.Value = Decimal.Parse("400")
+        view_gap.Slider.Value = Decimal.Parse("60")
+        _solve(doc)
+        two_sided_error = _string_value(doc, "TWO-SIDED Error")
+        if two_sided_error:
+            raise AssertionError(
+                "Non-default bed two-sided error: " + two_sided_error
+            )
+        resized_bounds = {
+            "MASTER Material": [760, 460, 1060, 760],
+            "FRONT Material": [0, 0, 300, 300],
+            "BACK Material": [760, 0, 1060, 300],
+        }
+        for nickname, expected in resized_bounds.items():
+            actual = _measure(
+                _find_by_nickname(doc, nickname), model_units_per_mm
+            )["boundsMm"]
+            if any(
+                abs(actual[index] - expected[index]) > 1.0
+                for index in range(4)
+            ):
+                raise AssertionError(
+                    f"{nickname} did not reflow for a 700x400 bed: {actual}"
+                )
+        two_width.Slider.Value, two_height.Slider.Value, view_gap.Slider.Value = original_bed
+        _solve(doc)
+
         defaults = {
             "Sheet Width mm": 600,
             "Sheet Height mm": 300,
@@ -292,6 +330,7 @@ def run_preparation_acceptance(
         "polylineVerticesExact": True,
         "circleCurveSupported": True,
         "twoByTwoLayout": True,
+        "nonDefaultBedLayout": True,
         "verification": {
             "groups": report["groups"],
             "solverErrors": report["solver_errors"],
