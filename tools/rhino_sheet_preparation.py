@@ -163,6 +163,31 @@ def _text_dots(labels, units_per_mm):
     return output
 
 
+def _translate_geometry(value, offset_x, offset_y):
+    if offset_x == 0.0 and offset_y == 0.0:
+        return value
+    if isinstance(value, (list, tuple)):
+        return [
+            _translate_geometry(item, offset_x, offset_y)
+            for item in value
+        ]
+    if isinstance(value, Point3d):
+        return Point3d(
+            value.X + offset_x,
+            value.Y + offset_y,
+            value.Z,
+        )
+    if isinstance(value, Rhino.Geometry.GeometryBase):
+        duplicate = value.Duplicate()
+        duplicate.Transform(
+            Rhino.Geometry.Transform.Translation(
+                offset_x, offset_y, 0.0
+            )
+        )
+        return duplicate
+    return value
+
+
 def process_sheet_preparation(
     master_m,
     master_v,
@@ -186,6 +211,8 @@ def process_sheet_preparation(
     sequence_start,
     show_grid,
     show_dimensions,
+    offset_x_mm=0.0,
+    offset_y_mm=0.0,
 ):
     result = {
         "sheet_outline": [],
@@ -285,6 +312,25 @@ def process_sheet_preparation(
         result["sequence_labels"] = _text_dots(
             plan.sequence_labels, units
         )
+        offset_x = _scalar(offset_x_mm, 0.0) * units
+        offset_y = _scalar(offset_y_mm, 0.0) * units
+        for key in (
+            "sheet_outline",
+            "sheet_boundary",
+            "grid_minor",
+            "grid_major",
+            "origin_point",
+            "origin_axes",
+            "registration_marks",
+            "registration_points",
+            "dimensions",
+            "dimension_labels",
+            "fold_ids",
+            "sequence_labels",
+        ):
+            result[key] = _translate_geometry(
+                result[key], offset_x, offset_y
+            )
         report_lines = [plan.report]
         if plan.fold_records:
             report_lines.append("FOLD IDS")

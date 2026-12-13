@@ -353,6 +353,26 @@ TWO_SIDED_OUTPUT_NICKNAMES = {
 }
 
 
+def _source_parent_nickname(obj):
+    for source in getattr(obj, "Sources", []):
+        try:
+            return getattr(
+                source.Attributes.GetTopLevel.DocObject,
+                "NickName",
+                "",
+            )
+        except Exception:
+            continue
+    return ""
+
+
+def _is_two_sided_output(obj):
+    return (
+        getattr(obj, "NickName", "") in TWO_SIDED_OUTPUT_NICKNAMES
+        and _source_parent_nickname(obj) == "Two-Sided Fabrication"
+    )
+
+
 def _add_group(doc, name, objects):
     group = Grasshopper.Kernel.Special.GH_Group()
     group.Name = name
@@ -365,11 +385,7 @@ def _add_group(doc, name, objects):
     if name != "RENDERING":
         objects = [obj for obj in objects if not _is_preview_object(obj)]
     if name != "TWO-SIDED OUTPUT":
-        objects = [
-            obj
-            for obj in objects
-            if getattr(obj, "NickName", "") not in TWO_SIDED_OUTPUT_NICKNAMES
-        ]
+        objects = [obj for obj in objects if not _is_two_sided_output(obj)]
     for obj in objects:
         if obj is not None:
             group.ObjectIDs.Add(obj.InstanceGuid)
@@ -1623,6 +1639,8 @@ prep_result = process_sheet_preparation(
     sequence_start,
     show_grid,
     show_dimensions,
+    offset_x_mm,
+    offset_y_mm,
 )
 sheet_outline = prep_result["sheet_outline"]
 sheet_boundary = prep_result["sheet_boundary"]
@@ -1805,6 +1823,8 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
         ("sequence_start", GH_ParamAccess.item, "double"),
         ("show_grid", GH_ParamAccess.item, "bool"),
         ("show_dimensions", GH_ParamAccess.item, "bool"),
+        ("offset_x_mm", GH_ParamAccess.item, "double"),
+        ("offset_y_mm", GH_ParamAccess.item, "double"),
     ]
     outputs = [
         "sheet_outline",
@@ -1949,6 +1969,7 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
         "error": output_params["error"],
         "registrationStyle": registration_style,
         "registrationSet": registration_set,
+        "component": script,
     }
 
 
@@ -2540,8 +2561,8 @@ def _build_two_sided_group(
             "master_bed",
             "master_material",
             "master_cut",
-            "master_m",
-            "master_v",
+            "master_m_out",
+            "master_v_out",
             "master_border",
             "front_border",
             "back_border",
@@ -2590,8 +2611,8 @@ def _build_two_sided_group(
         ("master_bed", "MASTER Bed", "MASTER Bed", "curve", 2500, 4860),
         ("master_material", "MASTER Material", "MASTER Material", "curve", 2500, 4930),
         ("master_cut", "MASTER Cut", "MASTER Cut", "curve", 2500, 5000),
-        ("master_m", "MASTER M", "MASTER M", "curve", 2500, 5070),
-        ("master_v", "MASTER V", "MASTER V", "curve", 2500, 5140),
+        ("master_m_out", "MASTER M", "MASTER M", "curve", 2500, 5070),
+        ("master_v_out", "MASTER V", "MASTER V", "curve", 2500, 5140),
         ("front_cut", "FRONT Cut", "FRONT Cut", "curve", 2500, 5210),
         ("back_cut", "BACK Cut", "BACK Cut", "curve", 2500, 5280),
         ("front_mountain", "FRONT Mountain", "FRONT Mountain", "curve", 2500, 5350),
@@ -2624,8 +2645,8 @@ def _build_two_sided_group(
         _add_preview(doc, output_params["master_bed"], Color.Green, 2900, 4860, "Preview Master Bed"),
         _add_preview(doc, output_params["master_material"], Color.Black, 2900, 4930, "Preview Master Material"),
         _add_preview(doc, output_params["master_cut"], Color.Green, 2900, 5000, "Preview Master Border"),
-        _add_preview(doc, output_params["master_m"], Color.Gray, 2900, 5070, "Preview Master Mountain"),
-        _add_preview(doc, output_params["master_v"], Color.LightGray, 2900, 5140, "Preview Master Valley"),
+        _add_preview(doc, output_params["master_m_out"], Color.Gray, 2900, 5070, "Preview Master Mountain"),
+        _add_preview(doc, output_params["master_v_out"], Color.LightGray, 2900, 5140, "Preview Master Valley"),
         _add_preview(doc, output_params["front_bed"], Color.DarkGreen, 2900, 5210, "Preview Mountain Bed"),
         _add_preview(doc, output_params["front_material"], Color.Black, 2900, 5280, "Preview Mountain Material"),
         _add_preview(doc, output_params["front_border"], Color.Green, 2900, 5350, "Preview Mountain Border"),
@@ -2650,6 +2671,7 @@ def _build_two_sided_group(
         "Back view is mirrored about the material vertical centreline and offset for comparison.\n"
         "Layout: PLACEMENT top-left, MASTER top-right, MOUNTAIN bottom-left, VALLEY bottom-right.\n"
         "Panel coordinates follow TWO Bed Width mm, TWO Bed Height mm and BACK View Gap mm.\n"
+        "The sheet-preparation frame and fold IDs follow the master panel.\n"
         "The top-left area is reserved for the material/border input curves.\n"
         "Bed frames are green; red = mountain, blue = valley, magenta = registration.",
     )
@@ -2665,7 +2687,15 @@ def _build_two_sided_group(
             note,
         ]
     )
-    return {"objects": objects, "previews": previews, "report": output_params["report"], "error": output_params["error"]}
+    return {
+        "objects": objects,
+        "previews": previews,
+        "report": output_params["report"],
+        "error": output_params["error"],
+        "bedWidth": bed_width,
+        "bedHeight": bed_height,
+        "viewGap": view_gap,
+    }
 
 
 def _build_definition_impl(
@@ -2768,6 +2798,24 @@ def _build_definition_impl(
         model_units_per_mm,
     )
     all_objects.extend(two_sided["objects"])
+
+    sheet_offset_x = _add_component(
+        doc, "Addition", 2280, 3400, "Sheet Offset X"
+    )
+    sheet_offset_y = _add_component(
+        doc, "Addition", 2280, 3470, "Sheet Offset Y"
+    )
+    _connect(sheet_offset_x, 0, two_sided["bedWidth"])
+    _connect(sheet_offset_x, 1, two_sided["viewGap"])
+    _connect(sheet_offset_y, 0, two_sided["bedHeight"])
+    _connect(sheet_offset_y, 1, two_sided["viewGap"])
+    for parameter in preparation["component"].Params.Input:
+        if parameter.NickName == "offset_x_mm":
+            parameter.AddSource(sheet_offset_x.Params.Output[0])
+        elif parameter.NickName == "offset_y_mm":
+            parameter.AddSource(sheet_offset_y.Params.Output[0])
+    preparation["objects"].extend([sheet_offset_x, sheet_offset_y])
+    all_objects.extend([sheet_offset_x, sheet_offset_y])
 
     validation = _build_validation_group(doc, layout, model_units_per_mm)
     all_objects.extend(validation["objects"])
@@ -2884,9 +2932,7 @@ def _build_definition_impl(
         )
     )
     two_sided_outputs = [
-        obj
-        for obj in all_objects
-        if getattr(obj, "NickName", "") in TWO_SIDED_OUTPUT_NICKNAMES
+        obj for obj in all_objects if _is_two_sided_output(obj)
     ]
     groups.append(_add_group(doc, "TWO-SIDED OUTPUT", two_sided_outputs))
     render_objects = [

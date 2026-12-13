@@ -133,6 +133,7 @@ def run_preparation_acceptance(
             raise AssertionError("Two-sided processing rejected a circle")
 
         expected_bounds = {
+            "SHEET Outline": [650, 350, 1250, 650],
             "MASTER Material": [650, 350, 950, 650],
             "FRONT Material": [0, 0, 300, 300],
             "BACK Material": [650, 0, 950, 300],
@@ -169,6 +170,7 @@ def run_preparation_acceptance(
                 "Non-default bed two-sided error: " + two_sided_error
             )
         resized_bounds = {
+            "SHEET Outline": [760, 460, 1360, 760],
             "MASTER Material": [760, 460, 1060, 760],
             "FRONT Material": [0, 0, 300, 300],
             "BACK Material": [760, 0, 1060, 300],

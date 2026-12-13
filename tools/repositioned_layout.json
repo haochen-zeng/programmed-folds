@@ -1709,6 +1709,18 @@
       "type": "GH_Panel",
       "x": 1810.4,
       "y": 63.8
+    },
+    {
+      "nick": "Sheet Offset X",
+      "type": "Component_VariableAddition",
+      "x": 5900.0,
+      "y": 2540.0
+    },
+    {
+      "nick": "Sheet Offset Y",
+      "type": "Component_VariableAddition",
+      "x": 5900.0,
+      "y": 2610.0
     }
   ]
 }
