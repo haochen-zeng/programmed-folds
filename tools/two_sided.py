@@ -345,7 +345,7 @@ def build_two_sided(
         f"Front valley segments: {len(front_valley)}",
         f"Back mountain segments: {len(back_mountain)}",
         "Cut layer: border + registration. Score layer: crease lines.",
-        "Back view is mirrored about the vertical centreline and translated for side-by-side display.",
+        "Back view is mirrored about the vertical centreline for panel display.",
     ]
     return TwoSidedResult(
         registration=marks,

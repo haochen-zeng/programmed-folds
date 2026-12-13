@@ -9,7 +9,12 @@ import Rhino
 from Rhino.Geometry import LineCurve, Point3d, PolylineCurve
 
 try:
-    from tools.nesting import place_borders, polygon_from_points
+    from tools.nesting import (
+        place_borders,
+        polygon_bounds,
+        polygon_from_points,
+        translate_polygon,
+    )
 except ImportError:
     pass
 
@@ -209,6 +214,20 @@ def process_nesting(
         border_curves = _curves(borders)
         if not border_curves:
             raise ValueError("Select at least one closed border curve")
+        material_polygon = _polygon(material_curves[0], 128, units)
+        border_polygons = [
+            _polygon(curve, 64, units) for curve in border_curves
+        ]
+        material_bounds = polygon_bounds(material_polygon)
+        offset = (-material_bounds[0], -material_bounds[1])
+        material_polygon = translate_polygon(material_polygon, offset)
+        border_polygons = [
+            translate_polygon(polygon, offset)
+            for polygon in border_polygons
+        ]
+        normalized_material = _curves_from_polygons(
+            [material_polygon], units
+        )
         if _boolean(cancel, False):
             state = _load_state()
             if state:
@@ -234,14 +253,10 @@ def process_nesting(
                     + "\nCancelled; last valid layout retained."
                 )
                 result["error"] = "Cancelled"
-                result["material"] = [material_curves[0]]
+                result["material"] = normalized_material
                 return result
             result["error"] = "Cancelled; no valid layout to retain"
             return result
-        material_polygon = _polygon(material_curves[0], 128, units)
-        border_polygons = [
-            _polygon(curve, 64, units) for curve in border_curves
-        ]
         nest = place_borders(
             material_polygon,
             border_polygons,
@@ -262,7 +277,7 @@ def process_nesting(
         result["utilization_pct"] = nest.utilization * 100.0
         result["report"] = nest.report
         result["error"] = nest.error
-        result["material"] = [material_curves[0]]
+        result["material"] = normalized_material
         if not result["error"] and result["placed_count"]:
             _save_state(nest)
             _LAST_VALID = dict(result)

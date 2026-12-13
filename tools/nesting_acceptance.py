@@ -37,6 +37,24 @@ def _rectangle(width, height, units):
     )
 
 
+def _rectangle_at(x0, y0, width, height, units):
+    import Rhino
+    from Grasshopper.Kernel.Types import GH_Curve
+
+    points = [
+        Rhino.Geometry.Point3d(x0 * units, y0 * units, 0),
+        Rhino.Geometry.Point3d((x0 + width) * units, y0 * units, 0),
+        Rhino.Geometry.Point3d(
+            (x0 + width) * units, (y0 + height) * units, 0
+        ),
+        Rhino.Geometry.Point3d(x0 * units, (y0 + height) * units, 0),
+        Rhino.Geometry.Point3d(x0 * units, y0 * units, 0),
+    ]
+    return GH_Curve(
+        Rhino.Geometry.PolylineCurve(Rhino.Geometry.Polyline(points))
+    )
+
+
 def _notched_polyline(units):
     import Rhino
 
@@ -182,6 +200,37 @@ def run_nesting_acceptance(
         }
         if master_before != master_after:
             raise AssertionError("Nesting altered MASTER geometry")
+
+        _set_curve(
+            material,
+            [_rectangle_at(50, 350, 100, 100, model_units_per_mm)],
+        )
+        _set_curve(
+            borders,
+            [_rectangle_at(60, 360, 50, 50, model_units_per_mm)],
+        )
+        _solve(doc)
+        off_bed = _status(doc)
+        if off_bed["error"]:
+            raise AssertionError(
+                "Off-bed placement failed: " + off_bed["error"]
+            )
+        if off_bed["placed"] != 1 or off_bed["unplaced"] != 0:
+            raise AssertionError(
+                "Off-bed placement did not normalize: " + repr(off_bed)
+            )
+        normalized_bounds = _measure(
+            _find_by_nickname(doc, "NEST Material Out"),
+            model_units_per_mm,
+        )["boundsMm"]
+        for actual, expected in zip(
+            normalized_bounds, (0.0, 0.0, 100.0, 100.0)
+        ):
+            if abs(actual - expected) > 1.0:
+                raise AssertionError(
+                    "Off-bed material was not normalized: "
+                    + repr(normalized_bounds)
+                )
     finally:
         canvas.Document = previous
 
@@ -201,6 +250,7 @@ def run_nesting_acceptance(
             "geometryUnchanged": True,
             "polylineVerticesExact": True,
             "circleCurveSupported": True,
+            "offBedPlacementSupported": True,
         },
         "verification": {
             "groups": report["groups"],

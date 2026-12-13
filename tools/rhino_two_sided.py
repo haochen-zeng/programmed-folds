@@ -271,15 +271,17 @@ def _clip_curves_to_boundary(curves, boundary_curve, tolerance=1e-6):
     return output
 
 
-def _translate_polygon(polygon, offset_x):
-    return tuple((point[0] + offset_x, point[1]) for point in polygon)
+def _translate_polygon(polygon, offset_x, offset_y=0.0):
+    return tuple(
+        (point[0] + offset_x, point[1] + offset_y) for point in polygon
+    )
 
 
-def _translate_segments(segments, offset_x):
+def _translate_segments(segments, offset_x, offset_y=0.0):
     return [
         (
-            (segment[0][0] + offset_x, segment[0][1]),
-            (segment[1][0] + offset_x, segment[1][1]),
+            (segment[0][0] + offset_x, segment[0][1] + offset_y),
+            (segment[1][0] + offset_x, segment[1][1] + offset_y),
         )
         for segment in segments
     ]
@@ -367,7 +369,8 @@ def process_two_sided(
         bed_width = _scalar(bed_width_mm)
         bed_height = _scalar(bed_height_mm)
         gap = _scalar(view_gap)
-        pitch = bed_width + gap
+        pitch_x = bed_width + gap
+        pitch_y = bed_height + gap
         material_curves = _curves(material)
         if len(material_curves) != 1:
             raise ValueError("Select exactly one closed material curve")
@@ -387,8 +390,16 @@ def process_two_sided(
         fabrication_v_segments = _segments(
             _curves(fabrication_v), units
         )
-        master_m_segments = _segments(_curves(master_m), units)
-        master_v_segments = _segments(_curves(master_v), units)
+        master_m_segments = _translate_segments(
+            _segments(_curves(master_m), units),
+            pitch_x,
+            pitch_y,
+        )
+        master_v_segments = _translate_segments(
+            _segments(_curves(master_v), units),
+            pitch_x,
+            pitch_y,
+        )
         two_sided = build_two_sided(
             material_polygon,
             border_polygons,
@@ -400,49 +411,41 @@ def process_two_sided(
             registration_set=registration_set_name,
             view_gap=0.0,
         )
-        front_cut = [
-            _translate_polygon(polygon, pitch)
-            for polygon in two_sided.front_cut
-        ]
-        master_border = list(border_polygons)
-        front_border = [
-            _translate_polygon(polygon, pitch)
+        front_cut = list(two_sided.front_cut)
+        master_border = [
+            _translate_polygon(polygon, pitch_x, pitch_y)
             for polygon in border_polygons
         ]
+        front_border = list(border_polygons)
         back_border = [
-            mirror_polygon(polygon, axis_x, 2.0 * pitch)
+            mirror_polygon(polygon, axis_x, pitch_x)
             for polygon in border_polygons
         ]
-        mountain_score = _translate_segments(
-            two_sided.front_mountain, pitch
-        )
-        front_registration = [
-            _translate_polygon(mark.shape, pitch)
-            for mark in two_sided.registration
-        ]
+        mountain_score = list(two_sided.front_mountain)
+        front_registration = [mark.shape for mark in two_sided.registration]
         back_cut = [
-            mirror_polygon(polygon, axis_x, 2.0 * pitch)
+            mirror_polygon(polygon, axis_x, pitch_x)
             for polygon in two_sided.front_cut
         ]
         back_valley = [
             (
-                mirror_polygon((segment[0],), axis_x, 2.0 * pitch)[0],
-                mirror_polygon((segment[1],), axis_x, 2.0 * pitch)[0],
+                mirror_polygon((segment[0],), axis_x, pitch_x)[0],
+                mirror_polygon((segment[1],), axis_x, pitch_x)[0],
             )
             for segment in two_sided.front_valley
         ]
         back_mountain = [
             (
-                mirror_polygon((segment[0],), axis_x, 2.0 * pitch)[0],
-                mirror_polygon((segment[1],), axis_x, 2.0 * pitch)[0],
+                mirror_polygon((segment[0],), axis_x, pitch_x)[0],
+                mirror_polygon((segment[1],), axis_x, pitch_x)[0],
             )
             for segment in two_sided.front_mountain
         ]
         back_registration = [
-            mirror_polygon(mark.shape, axis_x, 2.0 * pitch)
+            mirror_polygon(mark.shape, axis_x, pitch_x)
             for mark in two_sided.registration
         ]
-        front_valley = _translate_segments(two_sided.front_valley, pitch)
+        front_valley = list(two_sided.front_valley)
         front_border_curves = _polygons_to_curves(front_border, units)
         back_border_curves = _polygons_to_curves(back_border, units)
         front_score_boundaries = [
@@ -453,28 +456,14 @@ def process_two_sided(
             _inset_boundary(curve, inset_distance, inset_plane, 1e-6)
             for curve in back_border_curves
         ]
-        master_material = [material_polygon]
-        mountain_material = [_translate_polygon(material_polygon, pitch)]
+        master_material = [
+            _translate_polygon(material_polygon, pitch_x, pitch_y)
+        ]
+        mountain_material = [material_polygon]
         valley_material = [
-            mirror_polygon(material_polygon, axis_x, 2.0 * pitch)
+            mirror_polygon(material_polygon, axis_x, pitch_x)
         ]
         front_bed = [
-            (
-                (pitch, 0.0),
-                (pitch + bed_width, 0.0),
-                (pitch + bed_width, bed_height),
-                (pitch, bed_height),
-            )
-        ]
-        back_bed = [
-            (
-                (2.0 * pitch, 0.0),
-                (2.0 * pitch + bed_width, 0.0),
-                (2.0 * pitch + bed_width, bed_height),
-                (2.0 * pitch, bed_height),
-            )
-        ]
-        master_bed = [
             (
                 (0.0, 0.0),
                 (bed_width, 0.0),
@@ -482,6 +471,31 @@ def process_two_sided(
                 (0.0, bed_height),
             )
         ]
+        back_bed = [
+            (
+                (pitch_x, 0.0),
+                (pitch_x + bed_width, 0.0),
+                (pitch_x + bed_width, bed_height),
+                (pitch_x, bed_height),
+            )
+        ]
+        placement_bed = [
+            (
+                (0.0, pitch_y),
+                (bed_width, pitch_y),
+                (bed_width, pitch_y + bed_height),
+                (0.0, pitch_y + bed_height),
+            )
+        ]
+        master_bed_rect = [
+            (
+                (pitch_x, pitch_y),
+                (pitch_x + bed_width, pitch_y),
+                (pitch_x + bed_width, pitch_y + bed_height),
+                (pitch_x, pitch_y + bed_height),
+            )
+        ]
+        master_bed = placement_bed + master_bed_rect
         def score_curves(segments, boundary_curves):
             if stroke_width <= 0:
                 return _segments_to_curves(segments, units)
@@ -491,28 +505,38 @@ def process_two_sided(
             )
             return _clip_curves_to_boundaries(curves, boundary_curves)
 
+        top_label_y = 2.0 * bed_height + gap + 15.0
+        bottom_label_y = bed_height + 15.0
         labels = [
+            TextDot(
+                "PLACEMENT",
+                Point3d(
+                    (bed_width * 0.5) * units,
+                    top_label_y * units,
+                    0.0,
+                ),
+            ),
             TextDot(
                 "MASTER",
                 Point3d(
-                    (bed_width * 0.5) * units,
-                    (bed_height + 15.0) * units,
+                    (pitch_x + bed_width * 0.5) * units,
+                    top_label_y * units,
                     0.0,
                 ),
             ),
             TextDot(
                 "MOUNTAIN",
                 Point3d(
-                    (pitch + bed_width * 0.5) * units,
-                    (bed_height + 15.0) * units,
+                    (bed_width * 0.5) * units,
+                    bottom_label_y * units,
                     0.0,
                 ),
             ),
             TextDot(
                 "VALLEY",
                 Point3d(
-                    (2.0 * pitch + bed_width * 0.5) * units,
-                    (bed_height + 15.0) * units,
+                    (pitch_x + bed_width * 0.5) * units,
+                    bottom_label_y * units,
                     0.0,
                 ),
             ),
@@ -520,9 +544,11 @@ def process_two_sided(
         result.update(
             {
                 "master_bed": _polygons_to_curves(master_bed, units),
-                "master_material": [material_curves[0]],
+                "master_material": _polygons_to_curves(
+                    master_material, units
+                ),
                 "master_cut": _polygons_to_curves(
-                    border_polygons, units
+                    master_border, units
                 ),
                 "master_m": _segments_to_curves(master_m_segments, units),
                 "master_v": _segments_to_curves(master_v_segments, units),
@@ -569,6 +595,11 @@ def process_two_sided(
                     f"\nScore stroke: {stroke_width:.2f} mm / {stroke_style}"
                     if stroke_width > 0
                     else "\nScore stroke: off"
+                )
+                + (
+                    "\nLayout: PLACEMENT top-left, MASTER top-right, "
+                    "MOUNTAIN bottom-left, VALLEY bottom-right; "
+                    f"gap {gap:g} mm."
                 ),
                 "error": two_sided.error,
             }

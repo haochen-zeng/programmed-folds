@@ -2648,7 +2648,9 @@ def _build_two_sided_group(
         "Registration marks are placed in material waste outside the border.\n"
         "If there is no waste room, TWO-SIDED Error reports it; no mark is placed inside the part.\n"
         "Back view is mirrored about the material vertical centreline and offset for comparison.\n"
-        "Panel labels: MASTER, MOUNTAIN, VALLEY. Red = mountain, blue = valley, magenta = registration.",
+        "Layout: PLACEMENT top-left, MASTER top-right, MOUNTAIN bottom-left, VALLEY bottom-right.\n"
+        "The top-left area is reserved for the material/border input curves.\n"
+        "Bed frames are green; red = mountain, blue = valley, magenta = registration.",
     )
     objects.extend(
         [

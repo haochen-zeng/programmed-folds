@@ -205,6 +205,7 @@ REPORT_NAMES = [
     "TWO-SIDED Error",
     "FOLD ID Report",
 ]
+ERROR_NAMES = [name for name in REPORT_NAMES if name.endswith("Error")]
 
 DEFAULT_WIDTH = 880
 COMPACT_HEIGHT = 680
@@ -452,9 +453,48 @@ def _bake_layers(gh_doc, rhino_doc, layer_keys, clear, include_beds):
     return count
 
 
+def _error_report(gh_doc):
+    parts = []
+    for name in ERROR_NAMES:
+        param = _find_param(gh_doc, name)
+        if param is None:
+            continue
+        values = [
+            _text(value).strip()
+            for value in _values(param)
+            if _text(value).strip()
+        ]
+        if values:
+            parts.append(name + ":\n" + "\n".join(values))
+    runtime = []
+    for obj in gh_doc.Objects:
+        if not hasattr(obj, "RuntimeMessages"):
+            continue
+        try:
+            messages = obj.RuntimeMessages(
+                Grasshopper.Kernel.GH_RuntimeMessageLevel.Error
+            )
+        except Exception:
+            continue
+        for message in messages:
+            runtime.append(
+                getattr(obj, "NickName", "Component")
+                + ": "
+                + _text(message)
+            )
+    if runtime:
+        parts.append("COMPONENT ERRORS:\n" + "\n".join(runtime))
+    return "\n\n".join(parts)
+
+
 def _reports_text(gh_doc):
     parts = []
+    errors = _error_report(gh_doc)
+    if errors:
+        parts.append("ERRORS:\n" + errors)
     for name in REPORT_NAMES:
+        if name in ERROR_NAMES:
+            continue
         param = _find_param(gh_doc, name)
         if param is None:
             continue
@@ -657,9 +697,11 @@ def build_form():
     status = forms.TextArea()
     status.ReadOnly = True
     status.Height = 56
+    startup_errors = _error_report(gh_doc)
     status.Text = (
         "Loaded " + CANONICAL + "\n"
         "Press Apply and Solve before baking."
+        + ("\n\nERRORS:\n" + startup_errors if startup_errors else "")
     )
 
     def refresh_reports():
@@ -670,11 +712,16 @@ def build_form():
 
     def apply_clicked(sender, event):
         try:
-            _apply(bindings, _ensure_doc(), curve_selections)
+            gh_doc = _ensure_doc()
+            _apply(bindings, gh_doc, curve_selections)
             refresh_reports()
-            status.Text = (
-                "Applied settings and solved the Grasshopper document."
-            )
+            errors = _error_report(gh_doc)
+            message = "Applied settings and solved the Grasshopper document."
+            if errors:
+                message += "\n\nERRORS:\n" + errors
+            else:
+                message += "\n\nNo component errors."
+            status.Text = message
         except Exception:
             status.Text = "Apply failed:\n" + traceback.format_exc()
 
@@ -694,8 +741,9 @@ def build_form():
                 active_doc = Rhino.RhinoDoc.ActiveDoc
                 if active_doc is None:
                     raise RuntimeError("No active Rhino document")
+                gh_doc = _ensure_doc()
                 count = _bake_layers(
-                    _ensure_doc(),
+                    gh_doc,
                     active_doc,
                     layer_keys,
                     bool(clear.Checked),
@@ -713,6 +761,9 @@ def build_form():
                         "\nHelper geometry is reference only; it is not part "
                         "of the cut sequence."
                     )
+                errors = _error_report(gh_doc)
+                if errors:
+                    message += "\n\nERRORS:\n" + errors
                 status.Text = message
             except Exception:
                 status.Text = "Bake failed:\n" + traceback.format_exc()

@@ -6,6 +6,7 @@ from pathlib import Path
 from tools.verify_definitions import (
     _count_items,
     _find_by_nickname,
+    _measure,
     _runtime_errors,
     _string_value,
     verify_definition,
@@ -130,6 +131,23 @@ def run_preparation_acceptance(
         ).ToNurbsCurve()
         if len(two_sided_polygon(circle, 64, model_units_per_mm)) < 32:
             raise AssertionError("Two-sided processing rejected a circle")
+
+        expected_bounds = {
+            "MASTER Material": [650, 350, 950, 650],
+            "FRONT Material": [0, 0, 300, 300],
+            "BACK Material": [650, 0, 950, 300],
+        }
+        for nickname, expected in expected_bounds.items():
+            actual = _measure(
+                _find_by_nickname(doc, nickname), model_units_per_mm
+            )["boundsMm"]
+            if any(
+                abs(actual[index] - expected[index]) > 1.0
+                for index in range(4)
+            ):
+                raise AssertionError(
+                    f"{nickname} is not in the 2x2 layout: {actual}"
+                )
 
         defaults = {
             "Sheet Width mm": 600,
@@ -273,6 +291,7 @@ def run_preparation_acceptance(
         "twoSided": two_sided,
         "polylineVerticesExact": True,
         "circleCurveSupported": True,
+        "twoByTwoLayout": True,
         "verification": {
             "groups": report["groups"],
             "solverErrors": report["solver_errors"],
