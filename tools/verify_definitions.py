@@ -241,6 +241,18 @@ def _find_by_nickname(doc, nickname: str):
     raise AssertionError(f"Grasshopper object not found: {nickname}")
 
 
+def _input_source_parent(component, input_name: str):
+    for param in component.Params.Input:
+        if param.NickName != input_name:
+            continue
+        for source in param.Sources:
+            try:
+                return source.Attributes.GetTopLevel.DocObject.NickName
+            except Exception:
+                continue
+    return None
+
+
 def _boolean_value(doc, nickname: str) -> bool:
     obj = _find_by_nickname(doc, nickname)
     if not hasattr(obj, "VolatileData"):
@@ -516,6 +528,19 @@ def _verify_definition_impl(
             ).FirstSelectedItem.Name
         ),
     }
+
+    multi_field = _find_by_nickname(doc, "Multi-Border Field")
+    for input_name, expected_parent in (
+        ("units_m", "M Unit Rotate"),
+        ("units_v", "V Unit Rotate"),
+    ):
+        actual_parent = _input_source_parent(multi_field, input_name)
+        if actual_parent != expected_parent:
+            raise AssertionError(
+                "Multi-Border Field must use scaled/rotated units: "
+                f"{input_name} is connected to {actual_parent}, "
+                f"expected {expected_parent}"
+            )
 
     material_profiles = {
         "selected": str(

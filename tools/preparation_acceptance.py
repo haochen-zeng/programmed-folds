@@ -31,6 +31,36 @@ def _select(value_list, index):
     value_list.SelectItem(index)
 
 
+def _rectangle_at(x0, y0, width, height, units):
+    import Rhino
+    from Grasshopper.Kernel.Types import GH_Curve
+
+    points = [
+        Rhino.Geometry.Point3d(x0 * units, y0 * units, 0.0),
+        Rhino.Geometry.Point3d(
+            (x0 + width) * units, y0 * units, 0.0
+        ),
+        Rhino.Geometry.Point3d(
+            (x0 + width) * units, (y0 + height) * units, 0.0
+        ),
+        Rhino.Geometry.Point3d(
+            x0 * units, (y0 + height) * units, 0.0
+        ),
+        Rhino.Geometry.Point3d(x0 * units, y0 * units, 0.0),
+    ]
+    return GH_Curve(
+        Rhino.Geometry.PolylineCurve(Rhino.Geometry.Polyline(points))
+    )
+
+
+def _set_curves(param, curves):
+    import Grasshopper
+
+    param.PersistentData.Clear()
+    for curve in curves:
+        param.PersistentData.Append(curve, Grasshopper.Kernel.Data.GH_Path(0))
+
+
 def _notched_polyline(units):
     import Rhino
 
@@ -311,6 +341,36 @@ def run_preparation_acceptance(
         _select(sequence_mode, 0)
         _solve(doc)
 
+        from System import Decimal
+
+        _set_curves(
+            _find_by_nickname(doc, "NEST Material"),
+            [_rectangle_at(0, 0, 300, 300, model_units_per_mm)],
+        )
+        _set_curves(
+            _find_by_nickname(doc, "NEST Borders"),
+            [_rectangle_at(50, 50, 200, 200, model_units_per_mm)],
+        )
+        _select(_find_by_nickname(doc, "Pattern"), 3)
+        target = _find_by_nickname(doc, "Target Size mm")
+        target.Slider.Value = Decimal.Parse("64")
+        _solve(doc)
+        length_64 = _measure(
+            _find_by_nickname(doc, "MASTER M"),
+            model_units_per_mm,
+        )["lengthMm"]
+        target.Slider.Value = Decimal.Parse("128")
+        _solve(doc)
+        length_128 = _measure(
+            _find_by_nickname(doc, "MASTER M"),
+            model_units_per_mm,
+        )["lengthMm"]
+        if length_64 <= 0 or length_128 >= length_64 * 0.75:
+            raise AssertionError(
+                "Target Size did not rescale the tiled pattern: "
+                f"64={length_64}, 128={length_128}"
+            )
+
     finally:
         canvas.Document = previous
 
@@ -333,6 +393,7 @@ def run_preparation_acceptance(
         "circleCurveSupported": True,
         "twoByTwoLayout": True,
         "nonDefaultBedLayout": True,
+        "patternScalesWithTargetSize": True,
         "verification": {
             "groups": report["groups"],
             "solverErrors": report["solver_errors"],

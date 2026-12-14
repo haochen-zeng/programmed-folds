@@ -2777,7 +2777,7 @@ def _build_definition_impl(
     nesting_objects = nesting["objects"]
     all_objects.extend(nesting_objects)
     multi = _build_multi_border_field_group(
-        doc, layout, selected_units, nesting["placed"]
+        doc, layout, rotated_units, nesting["placed"]
     )
     all_objects.extend(multi["objects"])
     for parameter, key in (
