@@ -48,7 +48,7 @@ FORBIDDEN_NICKNAMES = {
 
 SELECTOR_EXPRESSIONS = ["0", "1", "2", "3"]
 DEFAULT_PATTERN = "Yoshimura"
-LABEL_OPTIONS = ["Fold ID", "Sequence"]
+LABEL_OPTIONS = ["Fold ID", "Sequence", "None"]
 REGISTRATION_OPTIONS = ["Corner L", "Cross", "Circle", "None"]
 
 REQUIRED_REPORT_KEYS = frozenset(

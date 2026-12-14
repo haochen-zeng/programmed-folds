@@ -1674,7 +1674,7 @@ def _build_sheet_preparation_group(doc, layout, model_units_per_mm):
         1800,
         "Label",
         "Label",
-        [("Fold ID", "0"), ("Sequence", "1")],
+        [("Fold ID", "0"), ("Sequence", "1"), ("None", "2")],
     )
     registration_style = _add_named_value_list(
         doc,

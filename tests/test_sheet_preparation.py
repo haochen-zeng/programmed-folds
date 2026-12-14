@@ -84,6 +84,18 @@ class PreparationReportTests(unittest.TestCase):
 
 
 class PreparationPlanTests(unittest.TestCase):
+    def test_label_none_suppresses_both_label_families(self):
+        plan = build_plan(
+            PreparationSettings(sequence_mode="none"),
+            [((10, 10), (100, 10))],
+            [((10, 20), (100, 20))],
+            [((10, 10), (100, 10))],
+            [((10, 20), (100, 20))],
+        )
+        self.assertEqual(plan.fold_labels, [])
+        self.assertEqual(plan.sequence_labels, [])
+        self.assertIn("Label: None", plan.report)
+
     def test_default_plan_has_single_sheet_geometry(self):
         plan = build_plan(
             PreparationSettings(),

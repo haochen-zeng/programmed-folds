@@ -22,7 +22,7 @@ class VerificationContractTests(unittest.TestCase):
             "nicknames": ["Pattern", "Registration"],
             "selector_names": ["Yoshimura", "Waterbomb", "Miura", "Kresling"],
             "selector_values": ["{0}", "{1}", "{2}", "{3}"],
-            "sequence_options": ["Fold ID", "Sequence"],
+            "sequence_options": ["Fold ID", "Sequence", "None"],
             "registration_options": ["Corner L", "Cross", "Circle", "None"],
             "simulation": {},
             "fabrication": {},

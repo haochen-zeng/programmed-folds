@@ -354,9 +354,12 @@ def preparation_report(
             f"{settings.registration_style}; "
             f"size {settings.registration_size_mm:.1f} mm"
         )
-    label_text = (
-        "Fold ID" if settings.sequence_mode == "id" else "Sequence"
-    )
+    if settings.sequence_mode == "id":
+        label_text = "Fold ID"
+    elif settings.sequence_mode == "sequence":
+        label_text = "Sequence"
+    else:
+        label_text = "None"
     lines = [
         "SHEET PREPARATION",
         (
@@ -452,7 +455,7 @@ def build_plan(
         raise ValueError(
             f"Unknown registration set: {settings.registration_set}"
         )
-    if settings.sequence_mode not in {"id", "sequence"}:
+    if settings.sequence_mode not in {"id", "sequence", "none"}:
         raise ValueError(f"Unknown label mode: {settings.sequence_mode}")
 
     sheet = sheet_rect(
@@ -498,13 +501,16 @@ def build_plan(
     if settings.sequence_mode == "id":
         labels = fold_labels(records)
         sequence = []
-    else:
+    elif settings.sequence_mode == "sequence":
         labels = []
         sequence = sequence_labels(
             records,
             "fold",
             settings.sequence_start,
         )
+    else:
+        labels = []
+        sequence = []
 
     warnings: list[str] = []
     if not master_m and not master_v:

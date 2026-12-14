@@ -338,6 +338,24 @@ def run_preparation_acceptance(
                 "Sequence mode must hide fold IDs, got "
                 f"{fold_id_count}"
             )
+        _select(sequence_mode, 2)
+        _solve(doc)
+        none_label_count = _count_items(
+            _find_by_nickname(doc, "FOLD IDs")
+        ) + _count_items(
+            _find_by_nickname(doc, "SEQUENCE Labels")
+        )
+        none_label_report = _string_value(doc, "PREP Report")
+        if none_label_count != 0:
+            raise AssertionError(
+                "Label None still produced labels: "
+                f"{none_label_count}"
+            )
+        if "Label: None" not in none_label_report:
+            raise AssertionError(
+                "Label None is missing from the report\n"
+                + none_label_report
+            )
         _select(sequence_mode, 0)
         _solve(doc)
 
@@ -383,6 +401,8 @@ def run_preparation_acceptance(
             "defaultFoldIds": 58,
             "defaultSequenceLabels": 0,
             "foldOrderSequenceLabels": sequence_count,
+            "noneLabelReport": none_label_report,
+            "noneLabelCount": none_label_count,
             "noneRegistrationReport": none_text,
             "noneRegistrationCount": none_registration_count,
             "noneCutCount": none_cut_count,
